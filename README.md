@@ -1,5 +1,9 @@
 # NestHaven
 
+![Status](https://img.shields.io/badge/status-in%20development-yellow)
+![Node](https://img.shields.io/badge/node-18+-green)
+![License](https://img.shields.io/badge/license-MIT-blue)
+
 A full-stack property marketplace web application targeting the Finnish real estate market. Built as a thesis project, NestHaven allows buyers to browse and save listings, sellers and agents to manage properties, and administrators to oversee the entire platform.
 
 ---
