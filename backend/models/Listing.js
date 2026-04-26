@@ -12,7 +12,7 @@ const listingSchema = new mongoose.Schema({
   },
   type: {
     type: String,
-    enum: ['sale', 'rent'],
+    enum: ['sale', 'rent', 'new'],
     required: true
   },
   propertyType: {
