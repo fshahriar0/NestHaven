@@ -1,0 +1,60 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  html { scroll-behavior: smooth; }
+
+  body {
+    @apply font-sans bg-ink text-cream overflow-x-hidden;
+  }
+
+  ::-webkit-scrollbar { width: 5px; }
+  ::-webkit-scrollbar-track { @apply bg-ink; }
+  ::-webkit-scrollbar-thumb { @apply bg-gold; }
+}
+
+@layer components {
+  .btn-gold {
+    @apply bg-gold text-ink font-semibold text-xs tracking-widest uppercase px-6 py-3 transition-all duration-300 hover:bg-gold-light hover:-translate-y-px;
+  }
+  .btn-dark {
+    @apply bg-ink text-cream font-semibold text-xs tracking-widest uppercase px-6 py-3 border border-transparent transition-all duration-300 hover:bg-gold hover:text-ink;
+  }
+  .btn-outline {
+    @apply border border-[rgba(201,169,110,0.25)] text-warm font-medium text-xs tracking-widest uppercase px-6 py-3 transition-all duration-300 hover:border-gold hover:text-gold;
+  }
+  .section-label {
+    @apply text-gold text-[0.7rem] tracking-[0.3em] uppercase flex items-center gap-3 mb-3;
+  }
+  .section-label::before {
+    content: '';
+    @apply block w-6 h-px bg-gold;
+  }
+  .section-title {
+    @apply font-serif text-3xl md:text-4xl font-light leading-tight;
+  }
+  .card-hover {
+    @apply transition-all duration-500 hover:-translate-y-1 hover:shadow-2xl;
+  }
+  .input-field {
+    @apply w-full border border-[rgba(15,15,13,0.15)] px-4 py-3 font-sans text-sm text-ink bg-transparent outline-none focus:border-gold transition-colors duration-200;
+  }
+  .form-label {
+    @apply block text-[0.7rem] tracking-[0.12em] uppercase text-[rgba(15,15,13,0.5)] mb-2;
+  }
+}
+
+@layer utilities {
+  .animate-fade-up {
+    animation: fadeUp 0.7s ease both;
+  }
+  .delay-150 { animation-delay: 0.15s; }
+  .delay-300 { animation-delay: 0.30s; }
+  .delay-450 { animation-delay: 0.45s; }
+}
+
+@keyframes fadeUp {
+  from { opacity: 0; transform: translateY(28px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
