@@ -44,4 +44,10 @@ const enquirySchema = new mongoose.Schema({
   timestamps: true
 });
 
+enquirySchema.index({ listing: 1 });
+enquirySchema.index({ sender: 1 });
+enquirySchema.index({ receiver: 1 });
+enquirySchema.index({ receiver: 1, status: 1 });
+enquirySchema.index({ createdAt: -1 });
+
 module.exports = mongoose.model('Enquiry', enquirySchema);

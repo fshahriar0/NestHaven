@@ -1,18 +1,24 @@
-# Node modules
+# Dependencies
 node_modules/
 
-# Environment files
+# Environment files — never commit real secrets
 .env
+.env.local
+.env.*.local
 
-# Build folders
+# Build output
 build/
 dist/
 
 # Logs
 npm-debug.log*
 yarn-debug.log*
+*.log
+
+# Uploads (local disk fallback — use Cloudinary in production)
+backend/uploads/*
+!backend/uploads/.gitkeep
 
 # OS files
 .DS_Store
-Thumbs.dbnode_modules
-.env
+Thumbs.db

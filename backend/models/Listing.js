@@ -12,7 +12,7 @@ const listingSchema = new mongoose.Schema({
   },
   type: {
     type: String,
-    enum: ['sale', 'rent'],
+    enum: ['sale', 'rent', 'new'],
     required: true
   },
   propertyType: {
@@ -22,27 +22,28 @@ const listingSchema = new mongoose.Schema({
   },
   price: {
     type: Number,
-    required: true
+    required: true,
+    min: 0
   },
   location: {
-    address: { type: String, required: true },
-    city: { type: String, required: true },
-    country: { type: String, default: 'Finland' },
-    postalCode: { type: String }
+    address:    { type: String, required: true },
+    city:       { type: String, required: true },
+    country:    { type: String, default: 'Finland' },
+    postalCode: { type: String, default: '' }
   },
   features: {
-    bedrooms: { type: Number, default: 0 },
-    bathrooms: { type: Number, default: 0 },
-    area: { type: Number, default: 0 },
-    floor: { type: Number, default: 0 },
-    parkingSpaces: { type: Number, default: 0 }
+    bedrooms:      { type: Number, default: 0, min: 0 },
+    bathrooms:     { type: Number, default: 0, min: 0 },
+    area:          { type: Number, default: 0, min: 0 },
+    floor:         { type: Number, default: 0 },
+    parkingSpaces: { type: Number, default: 0, min: 0 }
   },
   amenities: {
-    sauna: { type: Boolean, default: false },
-    balcony: { type: Boolean, default: false },
-    garden: { type: Boolean, default: false },
-    elevator: { type: Boolean, default: false },
-    storage: { type: Boolean, default: false },
+    sauna:       { type: Boolean, default: false },
+    balcony:     { type: Boolean, default: false },
+    garden:      { type: Boolean, default: false },
+    elevator:    { type: Boolean, default: false },
+    storage:     { type: Boolean, default: false },
     petFriendly: { type: Boolean, default: false }
   },
   images: [{ type: String }],
@@ -58,10 +59,26 @@ const listingSchema = new mongoose.Schema({
   },
   views: {
     type: Number,
-    default: 0
+    default: 0,
+    min: 0
   }
 }, {
   timestamps: true
 });
+
+// Single-field indexes for common filters
+listingSchema.index({ 'location.city': 1 });
+listingSchema.index({ price: 1 });
+listingSchema.index({ type: 1 });
+listingSchema.index({ propertyType: 1 });
+listingSchema.index({ status: 1 });
+listingSchema.index({ createdAt: -1 });
+listingSchema.index({ owner: 1 });
+
+// Compound index for the most common search: city + type + price
+listingSchema.index({ status: 1, 'location.city': 1, type: 1, price: 1 });
+
+// Text index for future full-text search capability
+listingSchema.index({ title: 'text', description: 'text' });
 
 module.exports = mongoose.model('Listing', listingSchema);
