@@ -1,15 +1,12 @@
 const cloudinary = require('cloudinary').v2;
-const { CloudinaryStorage } = require('multer-storage-cloudinary');
-const multer  = require('multer');
-const path    = require('path');
-const fs      = require('fs');
+const multer     = require('multer');
+const path       = require('path');
+const fs         = require('fs');
+const { Readable } = require('stream');
 
-// Detect whether real Cloudinary credentials have been provided
 const isCloudinaryConfigured =
-  process.env.CLOUDINARY_CLOUD_NAME &&
+  !!process.env.CLOUDINARY_CLOUD_NAME &&
   process.env.CLOUDINARY_CLOUD_NAME !== 'your_cloud_name';
-
-let upload;
 
 if (isCloudinaryConfigured) {
   cloudinary.config({
@@ -17,48 +14,64 @@ if (isCloudinaryConfigured) {
     api_key:    process.env.CLOUDINARY_API_KEY,
     api_secret: process.env.CLOUDINARY_API_SECRET,
   });
-
-  const storage = new CloudinaryStorage({
-    cloudinary,
-    params: {
-      folder:           'nesthaven/listings',
-      allowed_formats:  ['jpg', 'jpeg', 'png', 'webp'],
-      transformation:   [{ width: 1200, height: 900, crop: 'limit', quality: 'auto' }],
-    },
-  });
-
-  upload = multer({
-    storage,
-    limits: { fileSize: 10 * 1024 * 1024 },
-    fileFilter: (_req, file, cb) => {
-      file.mimetype.startsWith('image/') ? cb(null, true) : cb(new Error('Only image files are allowed'), false);
-    },
-  });
-
-  console.log('✓ Cloudinary storage configured');
+  console.log('✓ Cloudinary configured — images will upload to the cloud');
 } else {
-  // ── Local disk fallback (no Cloudinary credentials) ──────────────────
+  console.log('⚠  Cloudinary not configured — images saved to backend/uploads/ (local only)');
+}
+
+// Always use memory storage so we control where files go in the controller
+const upload = multer({
+  storage: multer.memoryStorage(),
+  limits: { fileSize: 10 * 1024 * 1024 },
+  fileFilter: (_req, file, cb) => {
+    file.mimetype.startsWith('image/')
+      ? cb(null, true)
+      : cb(new Error('Only image files are allowed'), false);
+  },
+});
+
+// Upload a single buffer to Cloudinary, returns the secure HTTPS URL
+const uploadToCloudinary = (buffer) =>
+  new Promise((resolve, reject) => {
+    const stream = cloudinary.uploader.upload_stream(
+      {
+        folder:           'nesthaven/listings',
+        allowed_formats:  ['jpg', 'jpeg', 'png', 'webp'],
+        transformation:   [{ width: 1200, height: 900, crop: 'limit', quality: 'auto' }],
+      },
+      (error, result) => {
+        if (error) reject(error);
+        else resolve(result.secure_url);
+      }
+    );
+    Readable.from(buffer).pipe(stream);
+  });
+
+// Save a single buffer to local disk, returns the full URL
+const saveLocally = (buffer, originalname) => {
   const uploadDir = path.join(__dirname, '../uploads');
   if (!fs.existsSync(uploadDir)) fs.mkdirSync(uploadDir, { recursive: true });
 
-  const storage = multer.diskStorage({
-    destination: (_req, _file, cb) => cb(null, uploadDir),
-    filename:    (_req, file, cb) => {
-      const ext  = path.extname(file.originalname);
-      const name = path.basename(file.originalname, ext).replace(/\s+/g, '-');
-      cb(null, `${Date.now()}-${name}${ext}`);
-    },
-  });
+  const ext      = path.extname(originalname);
+  const base     = path.basename(originalname, ext).replace(/\s+/g, '-').slice(0, 60);
+  const filename = `${Date.now()}-${base}${ext}`;
 
-  upload = multer({
-    storage,
-    limits: { fileSize: 10 * 1024 * 1024 },
-    fileFilter: (_req, file, cb) => {
-      file.mimetype.startsWith('image/') ? cb(null, true) : cb(new Error('Only image files are allowed'), false);
-    },
-  });
+  fs.writeFileSync(path.join(uploadDir, filename), buffer);
 
-  console.log('⚠ Cloudinary not configured — using local disk storage (backend/uploads/)');
-}
+  const baseUrl = process.env.BASE_URL || 'http://localhost:5000';
+  return `${baseUrl}/uploads/${filename}`;
+};
 
-module.exports = { cloudinary, upload, isCloudinaryConfigured };
+// Process all uploaded files — returns an array of public URLs
+const processImages = (files = []) => {
+  if (!files.length) return Promise.resolve([]);
+  return Promise.all(
+    files.map((f) =>
+      isCloudinaryConfigured
+        ? uploadToCloudinary(f.buffer)
+        : Promise.resolve(saveLocally(f.buffer, f.originalname))
+    )
+  );
+};
+
+module.exports = { cloudinary, upload, isCloudinaryConfigured, processImages };

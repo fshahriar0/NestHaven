@@ -1,4 +1,5 @@
 const Listing = require('../models/Listing');
+const { processImages } = require('../config/cloudinary');
 
 // Accepts JSON body OR multipart FormData where non-file fields are in req.body.data
 const parseBody = (req) => {
@@ -12,10 +13,8 @@ const parseBody = (req) => {
 // @access  Private (seller/agent/admin)
 const createListing = async (req, res, next) => {
   try {
-    const body = parseBody(req);
-    const imageUrls = (req.files || []).map((f) =>
-      f.path || `${process.env.BASE_URL || 'http://localhost:5000'}/uploads/${f.filename}`
-    );
+    const body      = parseBody(req);
+    const imageUrls = await processImages(req.files || []);
 
     const listing = await Listing.create({
       title:        body.title,
@@ -133,9 +132,7 @@ const updateListing = async (req, res, next) => {
     };
 
     if (req.files && req.files.length > 0) {
-      updates.images = req.files.map((f) =>
-        f.path || `${process.env.BASE_URL || 'http://localhost:5000'}/uploads/${f.filename}`
-      );
+      updates.images = await processImages(req.files);
     }
 
     const updated = await Listing.findByIdAndUpdate(req.params.id, updates, { new: true, runValidators: true });
