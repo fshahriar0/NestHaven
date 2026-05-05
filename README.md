@@ -1,251 +1,177 @@
-# NestHaven
+# NestHaven — Web-Based Real Estate Marketplace
 
-![Status](https://img.shields.io/badge/status-in%20development-yellow)
-![Node](https://img.shields.io/badge/node-18+-green)
-![License](https://img.shields.io/badge/license-MIT-blue)
+A production-quality MERN stack property marketplace built as a thesis project, demonstrating full-stack development with real-world features including JWT authentication, role-based access control, image uploads, email flows, and admin moderation.
 
-A full-stack property marketplace web application targeting the Finnish real estate market. Built as a thesis project, NestHaven allows buyers to browse and save listings, sellers and agents to manage properties, and administrators to oversee the entire platform.
+![CI](https://github.com/fshahriar0/Thesis_Project/actions/workflows/ci.yml/badge.svg)
 
 ---
 
 ## Tech Stack
 
-### Backend
-| Technology | Version | Role |
-|---|---|---|
-| Node.js | 18+ | Runtime |
-| Express | 5 | HTTP framework |
-| MongoDB Atlas | — | Database |
-| Mongoose | 9 | ODM |
-| JSON Web Token | 9 | Authentication |
-| bcryptjs | 3 | Password hashing |
-| Cloudinary | 2 | Image storage |
-| Multer | 2 | Multipart file handling |
-| express-validator | 7 | Request validation |
-| dotenv | 17 | Environment config |
-| nodemon | 3 | Dev hot-reload |
-
-### Frontend
-| Technology | Version | Role |
-|---|---|---|
-| React | 18 | UI library |
-| Vite | 5 | Build tool & dev server |
-| React Router | 6 | Client-side routing |
-| Tailwind CSS | 3 | Utility-first styling |
-| Axios | 1 | HTTP client |
+| Layer      | Technology |
+|------------|------------|
+| Frontend   | React 18, Vite, Tailwind CSS, React Router v6 |
+| Backend    | Node.js, Express 5, Mongoose (MongoDB Atlas) |
+| Auth       | JWT (1h access) + httpOnly cookie refresh tokens (30d) |
+| Images     | Cloudinary v2 (with local disk fallback) |
+| Email      | Nodemailer + Ethereal dev fallback |
+| Testing    | Vitest + Supertest (backend), Vitest + jsdom (frontend) |
+| Deployment | Vercel (frontend) + Render (backend) |
 
 ---
 
-## Folder Structure
+## Architecture
 
 ```
-NestHaven/
-├── backend/                        # Express API
-│   ├── config/
-│   │   └── cloudinary.js           # Cloudinary + Multer storage config
-│   ├── controllers/
-│   │   ├── authController.js       # Register, login, profile
-│   │   ├── listingController.js    # Listing CRUD
-│   │   ├── enquiryController.js    # Buyer enquiries
-│   │   ├── favoriteController.js   # Save / unsave listings
-│   │   └── adminController.js      # Platform management
-│   ├── middleware/
-│   │   └── authMiddleware.js       # JWT verification + role guard
-│   ├── models/
-│   │   ├── User.js
-│   │   ├── Listing.js
-│   │   ├── Enquiry.js
-│   │   └── Favorite.js
-│   ├── routes/
-│   │   ├── authRoutes.js
-│   │   ├── listingRoutes.js
-│   │   ├── enquiryRoutes.js
-│   │   ├── favoriteRoutes.js
-│   │   ├── agentRoutes.js
-│   │   └── adminRoutes.js
-│   ├── server.js                   # Entry point
-│   ├── package.json
-│   └── .env                        # Secrets (not committed)
+Thesis_Project/
+├── backend/                    Express API
+│   ├── config/                 Cloudinary + multer
+│   ├── controllers/            auth, listings, enquiries, admin, reviews
+│   ├── middleware/             JWT protect + authorizeRoles
+│   ├── models/                 User, Listing, Enquiry, Favorite, Review
+│   ├── routes/                 Express routers (/api/v1/*)
+│   ├── utils/                  sendEmail (Nodemailer)
+│   ├── __tests__/              Integration tests (Vitest + Supertest)
+│   ├── render.yaml             Render deployment config
+│   └── .env.example            Environment variable template
 │
-└── react-frontend/                 # Vite + React SPA
-    ├── src/
-    │   ├── api/
-    │   │   ├── axios.js            # Axios instance (baseURL /api)
-    │   │   └── normalize.js        # Flatten MongoDB response shape
-    │   ├── components/
-    │   │   ├── Navbar.jsx
-    │   │   ├── Footer.jsx
-    │   │   ├── PropertyCard.jsx
-    │   │   ├── FilterSidebar.jsx
-    │   │   ├── ImageGallery.jsx
-    │   │   ├── Pagination.jsx
-    │   │   ├── LoadingSpinner.jsx
-    │   │   └── ProtectedRoute.jsx
-    │   ├── context/
-    │   │   ├── AuthContext.jsx      # JWT + user state
-    │   │   └── ToastContext.jsx     # Global toast notifications
-    │   ├── pages/
-    │   │   ├── Home.jsx
-    │   │   ├── Login.jsx
-    │   │   ├── Register.jsx
-    │   │   ├── PropertyList.jsx
-    │   │   ├── PropertyDetail.jsx
-    │   │   ├── Dashboard.jsx
-    │   │   ├── AddEditProperty.jsx
-    │   │   ├── AgentList.jsx
-    │   │   ├── AgentProfile.jsx
-    │   │   ├── Favorites.jsx
-    │   │   └── AdminPanel.jsx
-    │   ├── App.jsx
-    │   └── main.jsx
-    ├── tailwind.config.js
-    ├── vite.config.js
-    └── package.json
+├── react-frontend/             Vite + React SPA
+│   ├── src/
+│   │   ├── api/               axios instance + normalizers
+│   │   ├── components/        Navbar, Footer, PropertyCard, ConfirmModal, Skeletons…
+│   │   ├── context/           AuthContext (httpOnly cookie auth), ToastContext
+│   │   ├── pages/             All route-level pages
+│   │   └── __tests__/         Unit tests
+│   └── vercel.json            SPA rewrite rules
+│
+└── .github/workflows/ci.yml   GitHub Actions — test + build on every push
 ```
 
 ---
 
-## Running Locally
+## Features
+
+### Buyers
+- Browse with filters (type, city, price, bedrooms)
+- Property detail with image gallery and view counter
+- Save favourites, send enquiries
+- Review and rate agents (1–5 stars)
+
+### Sellers / Agents
+- Full listing CRUD with Cloudinary image upload
+- Dashboard: listing management + received enquiries
+- **Agent registration requires admin approval** before listing
+
+### Admin
+- Overview stats with pending action alerts
+- User management: search, role change, deactivate, **approve/reject agents**
+- **Listing moderation**: approve / reject submitted listings
+- Paginated enquiries overview
+
+### Security
+- httpOnly cookie refresh tokens — not accessible via JavaScript
+- JWT access tokens (1h) with automatic silent refresh
+- Email verification enforced before sending enquiries
+- Rate limiting on auth, enquiries, and password reset
+- bcrypt (cost 12), ReDoS-safe regex, soft delete, Helmet headers
+
+---
+
+## Local Setup
 
 ### Prerequisites
-- Node.js 18+
-- A [MongoDB Atlas](https://cloud.mongodb.com) cluster
-- A [Cloudinary](https://cloudinary.com) account
+- Node.js 20+, MongoDB Atlas (or local MongoDB)
+- Cloudinary account (optional — falls back to local disk)
 
-### 1. Clone the repository
-
-```bash
-git clone https://github.com/fshahriar0/NestHaven.git
-cd NestHaven
-```
-
-### 2. Configure the backend environment
-
-Create `backend/.env`:
-
-```env
-PORT=5000
-NODE_ENV=development
-MONGO_URI=mongodb+srv://<user>:<password>@cluster0.xxxxx.mongodb.net/nesthaven
-JWT_SECRET=your_jwt_secret_here
-CLOUDINARY_CLOUD_NAME=your_cloud_name
-CLOUDINARY_API_KEY=your_api_key
-CLOUDINARY_API_SECRET=your_api_secret
-```
-
-### 3. Install dependencies
+### 1. Install
 
 ```bash
-# Backend — legacy flag required due to multer-storage-cloudinary peer conflict
-cd backend
-npm install --legacy-peer-deps
-
-# Frontend
-cd ../react-frontend
-npm install
+cd backend        && npm install
+cd react-frontend && npm install
 ```
 
-### 4. Start the servers
-
-Open two terminals:
+### 2. Configure
 
 ```bash
-# Terminal 1 — Backend (http://localhost:5000)
-cd backend
-npm run dev
+cp backend/.env.example backend/.env
+# Fill in MONGO_URI and JWT_SECRET at minimum
 
-# Terminal 2 — Frontend (http://localhost:5173)
-cd react-frontend
-npm run dev
+echo "VITE_API_URL=/api/v1" > react-frontend/.env
 ```
 
-Vite automatically proxies all `/api` requests to `http://localhost:5000`.
+### 3. Run
 
-### 5. Create the first admin account
+```bash
+# Terminal 1
+cd backend && npm run dev          # http://localhost:5000
 
-Register via the UI, then promote the account directly in MongoDB Atlas:
+# Terminal 2
+cd react-frontend && npm run dev   # http://localhost:5173
+```
 
-```js
-db.users.updateOne({ email: "you@example.com" }, { $set: { role: "admin" } })
+### 4. Test
+
+```bash
+cd react-frontend && npm test      # 12 frontend unit tests
+cd backend        && npm test      # integration tests (needs local MongoDB)
 ```
 
 ---
 
-## User Roles
+## Environment Variables
 
-| Role | Permissions |
-|---|---|
-| `buyer` | Browse listings, save favorites, send enquiries |
-| `seller` | All buyer permissions + create and manage own listings |
-| `agent` | All seller permissions + public agent profile |
-| `admin` | Full platform access — manage users, listings, and enquiries |
+### `backend/.env`
 
----
+| Variable | Required | Description |
+|----------|----------|-------------|
+| `MONGO_URI` | **Yes** | MongoDB Atlas URI |
+| `JWT_SECRET` | **Yes** | 64-byte hex (`openssl rand -hex 64`) |
+| `CLOUDINARY_CLOUD_NAME` | No | Falls back to local disk if absent |
+| `CLOUDINARY_API_KEY` | No | |
+| `CLOUDINARY_API_SECRET` | No | |
+| `CLIENT_URL` | No | Frontend URL for email links |
+| `CORS_ORIGIN` | No | Comma-separated allowed origins |
+| `SMTP_HOST` | No | Leave blank → Ethereal dev catch-all |
+| `SMTP_PORT` | No | Default 587 |
+| `SMTP_USER` | No | Gmail address |
+| `SMTP_PASS` | No | Gmail App Password |
+| `FROM_EMAIL` | No | Sender display name + address |
 
-## API Overview
+### `react-frontend/.env`
 
-Base URL: `http://localhost:5000/api`
-
-| Prefix | Module | Auth Required |
-|---|---|---|
-| `/auth` | Register, login, profile | Partial |
-| `/listings` | Browse and manage properties | Partial |
-| `/enquiries` | Buyer–seller messaging | Yes |
-| `/favorites` | Save and unsave listings | Yes |
-| `/agents` | Agent directory and profiles | No |
-| `/admin` | Platform statistics and moderation | Admin only |
-
----
-
-## Backend Modules
-
-The backend is developed across isolated feature branches, each scoped to a single module:
-
-### `feature/auth`
-JWT-based authentication middleware with role enforcement. Guards routes by verifying the bearer token and checking the user's role (`buyer`, `seller`, `agent`, `admin`) against the required permission level.
-
-**Files:** `middleware/authMiddleware.js`
+| Variable | Required | Description |
+|----------|----------|-------------|
+| `VITE_API_URL` | **Yes** | `/api/v1` in dev (Vite proxy), full URL in production |
 
 ---
 
-### `feature/listings`
-Full CRUD for property listings with multipart image upload via Cloudinary. Supports filtering by type, property category, city, and price range, with cursor-based pagination.
+## API Reference
 
-**Files:** `controllers/listingController.js`, `models/Listing.js`, `routes/listingRoutes.js`, `config/cloudinary.js`
+All routes prefixed `/api/v1`. See controller files for full parameter details.
 
-**Listing types:** `sale` · `rent` · `new`
-
-**Property types:** `apartment` · `house` · `villa` · `townhouse` · `cottage` · `studio` · `commercial`
-
----
-
-### `feature/admin-favorites`
-Three sub-modules shipped together:
-- **Admin** — platform statistics, user role management, and listing moderation
-- **Favorites** — toggle-based save/unsave for buyer wishlists
-- **Agents** — public read-only directory of agent profiles and their active listings
-
-**Files:** `controllers/adminController.js`, `controllers/favoriteController.js`, `models/Favorite.js`, `routes/adminRoutes.js`, `routes/favoriteRoutes.js`, `routes/agentRoutes.js`
+**Auth:** register, login, logout, refresh (cookie), profile (GET/PUT), verify-email, forgot/reset-password  
+**Listings:** CRUD + `/my` + public paginated list with filters  
+**Agents:** list, profile, listings, reviews (GET/POST)  
+**Enquiries:** send, received, sent, mark-read, delete  
+**Favourites:** toggle, list  
+**Admin:** stats, users (list/role/verify/reject/delete), listings (list/approve/reject), enquiries  
+**Health:** `GET /health`
 
 ---
 
-### `feature/core`
-Server entry point and dependency manifest. Mounts all route modules, connects to MongoDB, and starts the Express listener.
+## Deployment
 
-**Files:** `server.js`, `package.json`, `package-lock.json`
+### Frontend → Vercel
+Set root directory to `react-frontend`. Add `VITE_API_URL=https://your-api.onrender.com/api/v1`.
+
+### Backend → Render
+Use `backend/render.yaml`. Add all env vars from `.env.example`. Set `CORS_ORIGIN` to your Vercel domain.
 
 ---
 
-## Design System
+## Thesis
 
-NestHaven uses a dark luxury aesthetic inspired by premium Scandinavian real estate platforms.
-
-| Token | Value | Usage |
-|---|---|---|
-| Gold | `#c9a96e` | Primary accent, CTAs |
-| Ink | `#0f0f0d` | Page background |
-| Cream | `#f5f0e8` | Body text, cards |
-| Sage | — | Secondary accent |
-| Rust | — | Warning states |
-
-**Fonts:** Cormorant Garamond (headings) · DM Sans (body)
+**Author:** Farhan Shahriar  
+**Institution:** Haaga-Helia University of Applied Sciences  
+**Topic:** Web-Based Real Estate Marketplace — Design and Implementation  
+**Year:** 2026

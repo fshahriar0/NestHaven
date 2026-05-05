@@ -50,4 +50,4 @@ enquirySchema.index({ receiver: 1 });
 enquirySchema.index({ receiver: 1, status: 1 });
 enquirySchema.index({ createdAt: -1 });
 
-module.exports = mongoose.model('Enquiry', enquirySchema);
+module.exports = mongoose.models.Enquiry || mongoose.model('Enquiry', enquirySchema);

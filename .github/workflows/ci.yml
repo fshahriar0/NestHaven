@@ -1,0 +1,86 @@
+name: CI
+
+on:
+  push:
+    branches: [main, develop]
+  pull_request:
+    branches: [main]
+
+jobs:
+  frontend-tests:
+    name: Frontend Unit Tests
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: 'npm'
+          cache-dependency-path: react-frontend/package-lock.json
+
+      - name: Install frontend dependencies
+        working-directory: react-frontend
+        run: npm ci
+
+      - name: Run frontend tests
+        working-directory: react-frontend
+        run: npm test
+
+  backend-tests:
+    name: Backend Integration Tests
+    runs-on: ubuntu-latest
+
+    services:
+      mongodb:
+        image: mongo:7
+        ports:
+          - 27017:27017
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: 'npm'
+          cache-dependency-path: backend/package-lock.json
+
+      - name: Install backend dependencies
+        working-directory: backend
+        run: npm ci
+
+      - name: Run backend tests
+        working-directory: backend
+        env:
+          JWT_SECRET: ci_test_secret_key_for_github_actions
+          NODE_ENV: test
+          TEST_MONGO_URI: mongodb://localhost:27017/nesthaven_ci
+        run: npm test
+
+  lint-check:
+    name: Build Check
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: 'npm'
+          cache-dependency-path: react-frontend/package-lock.json
+
+      - name: Install frontend dependencies
+        working-directory: react-frontend
+        run: npm ci
+
+      - name: Build frontend
+        working-directory: react-frontend
+        env:
+          VITE_API_URL: /api/v1
+        run: npm run build

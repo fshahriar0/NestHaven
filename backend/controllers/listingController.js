@@ -9,12 +9,42 @@ const parseBody = (req) => {
   return req.body;
 };
 
-// @route   POST /api/listings
+const VALID_TYPES          = ['sale', 'rent', 'new'];
+const VALID_PROPERTY_TYPES = ['apartment', 'house', 'villa', 'townhouse', 'cottage', 'studio', 'commercial'];
+
+const validateListingBody = (body) => {
+  const errors = [];
+  if (!body.title?.trim())                        errors.push({ field: 'title',        message: 'Title is required' });
+  if (body.title?.trim().length > 200)            errors.push({ field: 'title',        message: 'Title must be under 200 characters' });
+  if (!body.description?.trim())                  errors.push({ field: 'description',  message: 'Description is required' });
+  if (!body.price || Number(body.price) < 0.01)  errors.push({ field: 'price',        message: 'Price must be a positive number' });
+  if (!VALID_TYPES.includes(body.type))           errors.push({ field: 'type',         message: `Type must be one of: ${VALID_TYPES.join(', ')}` });
+  if (!VALID_PROPERTY_TYPES.includes(body.propertyType))
+                                                  errors.push({ field: 'propertyType', message: `Property type must be one of: ${VALID_PROPERTY_TYPES.join(', ')}` });
+  if (!body.location?.address?.trim())            errors.push({ field: 'address',      message: 'Address is required' });
+  if (!body.location?.city?.trim())               errors.push({ field: 'city',         message: 'City is required' });
+  return errors;
+};
+
+// @route   POST /api/v1/listings
 // @access  Private (seller/agent/admin)
 const createListing = async (req, res, next) => {
   try {
-    const body      = parseBody(req);
+    // Agents must be verified by admin before posting
+    if (req.user.role === 'agent' && !req.user.agentVerified) {
+      return res.status(403).json({
+        message: 'Your agent account is pending admin verification. You will be notified once approved.',
+      });
+    }
+
+    const body   = parseBody(req);
+    const errors = validateListingBody(body);
+    if (errors.length) return res.status(400).json({ errors });
+
     const imageUrls = await processImages(req.files || []);
+
+    // Admin-created listings are auto-approved; others go to moderation
+    const approvalStatus = req.user.role === 'admin' ? 'approved' : 'pending';
 
     const listing = await Listing.create({
       title:        body.title,
@@ -27,32 +57,41 @@ const createListing = async (req, res, next) => {
       amenities:    body.amenities,
       images:       imageUrls,
       owner:        req.user._id,
+      approvalStatus,
     });
 
-    res.status(201).json(listing);
+    const message = approvalStatus === 'approved'
+      ? 'Listing published successfully'
+      : 'Listing submitted for admin review. It will appear publicly once approved.';
+
+    res.status(201).json({ listing, message });
   } catch (err) {
     next(err);
   }
 };
 
-// @route   GET /api/listings
+// @route   GET /api/v1/listings
 // @access  Public
 const getAllListings = async (req, res, next) => {
   try {
     const {
       type, propertyType, city,
       minPrice, maxPrice, bedrooms,
-      sort = 'newest',
+      sort  = 'newest',
       page  = 0,
       limit = 12,
     } = req.query;
 
-    const filter = { status: 'active' };
+    // Only show approved listings publicly
+    const filter = { status: 'active', deletedAt: null, approvalStatus: 'approved' };
 
-    if (type)         filter.type                   = type;
-    if (propertyType) filter.propertyType            = propertyType;
-    if (city)         filter['location.city']        = { $regex: city, $options: 'i' };
-    if (bedrooms)     filter['features.bedrooms']    = { $gte: Number(bedrooms) };
+    if (type)         filter.type                = type;
+    if (propertyType) filter.propertyType         = propertyType;
+    if (city) {
+      const safeCity = city.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+      filter['location.city'] = { $regex: safeCity, $options: 'i' };
+    }
+    if (bedrooms)     filter['features.bedrooms'] = { $gte: Number(bedrooms) };
     if (minPrice || maxPrice) {
       filter.price = {};
       if (minPrice) filter.price.$gte = Number(minPrice);
@@ -90,35 +129,44 @@ const getAllListings = async (req, res, next) => {
   }
 };
 
-// @route   GET /api/listings/:id
+// @route   GET /api/v1/listings/:id
 // @access  Public
 const getListingById = async (req, res, next) => {
   try {
-    const listing = await Listing.findById(req.params.id)
-      .populate('owner', 'name email phone avatar');
+    const listing = await Listing.findOneAndUpdate(
+      { _id: req.params.id, deletedAt: null },
+      { $inc: { views: 1 } },
+      { new: true }
+    ).populate('owner', 'name email phone avatar');
 
     if (!listing) return res.status(404).json({ message: 'Listing not found' });
-
-    await Listing.findByIdAndUpdate(req.params.id, { $inc: { views: 1 } });
-
     res.json(listing);
   } catch (err) {
     next(err);
   }
 };
 
-// @route   PUT /api/listings/:id
+// @route   PUT /api/v1/listings/:id
 // @access  Private (owner or admin)
 const updateListing = async (req, res, next) => {
   try {
-    const listing = await Listing.findById(req.params.id);
+    const listing = await Listing.findOne({ _id: req.params.id, deletedAt: null });
     if (!listing) return res.status(404).json({ message: 'Listing not found' });
 
     if (listing.owner.toString() !== req.user._id.toString() && req.user.role !== 'admin') {
       return res.status(403).json({ message: 'Not authorized' });
     }
 
-    const body = parseBody(req);
+    const body   = parseBody(req);
+    const errors = validateListingBody(body);
+    if (errors.length) return res.status(400).json({ errors });
+
+    // Merge: keep existing server URLs + append any newly uploaded files
+    const existingImages = Array.isArray(body.existingImages) ? body.existingImages : [];
+    const newImageUrls   = req.files && req.files.length > 0
+      ? await processImages(req.files)
+      : [];
+
     const updates = {
       title:        body.title,
       description:  body.description,
@@ -129,43 +177,58 @@ const updateListing = async (req, res, next) => {
       features:     body.features   || listing.features,
       amenities:    body.amenities  || listing.amenities,
       status:       body.status     || listing.status,
+      images:       [...existingImages, ...newImageUrls],
     };
 
-    if (req.files && req.files.length > 0) {
-      updates.images = await processImages(req.files);
-    }
-
-    const updated = await Listing.findByIdAndUpdate(req.params.id, updates, { new: true, runValidators: true });
+    const updated = await Listing.findByIdAndUpdate(
+      req.params.id, updates, { new: true, runValidators: true }
+    );
     res.json(updated);
   } catch (err) {
     next(err);
   }
 };
 
-// @route   DELETE /api/listings/:id
+// @route   DELETE /api/v1/listings/:id
 // @access  Private (owner or admin)
 const deleteListing = async (req, res, next) => {
   try {
-    const listing = await Listing.findById(req.params.id);
+    const listing = await Listing.findOne({ _id: req.params.id, deletedAt: null });
     if (!listing) return res.status(404).json({ message: 'Listing not found' });
 
     if (listing.owner.toString() !== req.user._id.toString() && req.user.role !== 'admin') {
       return res.status(403).json({ message: 'Not authorized' });
     }
 
-    await listing.deleteOne();
+    await Listing.findByIdAndUpdate(req.params.id, { deletedAt: new Date() });
     res.json({ message: 'Listing removed' });
   } catch (err) {
     next(err);
   }
 };
 
-// @route   GET /api/listings/my
-// @access  Private
+// @route   GET /api/v1/listings/my
+// @access  Private — owners see all their listings regardless of approval status
 const getMyListings = async (req, res, next) => {
   try {
-    const listings = await Listing.find({ owner: req.user._id }).sort({ createdAt: -1 });
-    res.json(listings);
+    const { page = 0, limit = 20 } = req.query;
+
+    const pageNum  = Math.max(0, parseInt(page,  10));
+    const limitNum = Math.min(50, Math.max(1, parseInt(limit, 10)));
+    const skip     = pageNum * limitNum;
+    const filter   = { owner: req.user._id, deletedAt: null };
+
+    const [content, totalElements] = await Promise.all([
+      Listing.find(filter).sort({ createdAt: -1 }).skip(skip).limit(limitNum),
+      Listing.countDocuments(filter),
+    ]);
+
+    res.json({
+      content,
+      totalElements,
+      totalPages: Math.ceil(totalElements / limitNum),
+      page:       pageNum,
+    });
   } catch (err) {
     next(err);
   }

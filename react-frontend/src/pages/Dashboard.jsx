@@ -5,6 +5,7 @@ import { normalizeProperty } from '../api/normalize';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
 import LoadingSpinner from '../components/LoadingSpinner';
+import ConfirmModal from '../components/ConfirmModal';
 
 export default function Dashboard() {
   const { user } = useAuth();
@@ -14,6 +15,7 @@ export default function Dashboard() {
   const [listings, setListings]   = useState([]);
   const [enquiries, setEnquiries] = useState([]);
   const [loading, setLoading]     = useState(true);
+  const [modal, setModal]         = useState(null); // { message, action }
 
   const loadAll = () => {
     setLoading(true);
@@ -21,7 +23,7 @@ export default function Dashboard() {
       api.get('/listings/my'),
       api.get('/enquiries/received'),
     ]).then(([l, e]) => {
-      setListings(l.data.map(normalizeProperty));
+      setListings((l.data.content || []).map(normalizeProperty));
       setEnquiries(e.data);
     }).catch(() => showToast('Failed to load data.', 'error'))
       .finally(() => setLoading(false));
@@ -34,18 +36,23 @@ export default function Dashboard() {
     setEnquiries(prev => prev.map(e => e._id === id || e.id === id ? { ...e, status: 'read' } : e));
   };
 
-  const deleteEnquiry = async (id) => {
-    await api.delete(`/enquiries/${id}`);
-    setEnquiries(prev => prev.filter(e => e._id !== id && e.id !== id));
-    showToast('Enquiry deleted.');
-  };
+  const requestDeleteEnquiry = (id) => setModal({
+    message: 'Delete this enquiry?',
+    action: async () => {
+      await api.delete(`/enquiries/${id}`);
+      setEnquiries(prev => prev.filter(e => e._id !== id && e.id !== id));
+      showToast('Enquiry deleted.');
+    },
+  });
 
-  const deleteListing = async (id) => {
-    if (!confirm('Delete this property?')) return;
-    await api.delete(`/listings/${id}`);
-    setListings(prev => prev.filter(l => l.id !== id && l._id !== id));
-    showToast('Property deleted.');
-  };
+  const requestDeleteListing = (id) => setModal({
+    message: 'Delete this property? This cannot be undone.',
+    action: async () => {
+      await api.delete(`/listings/${id}`);
+      setListings(prev => prev.filter(l => l.id !== id && l._id !== id));
+      showToast('Property deleted.');
+    },
+  });
 
   const unread = enquiries.filter(e => e.status === 'unread').length;
 
@@ -53,6 +60,13 @@ export default function Dashboard() {
 
   return (
     <div className="min-h-screen bg-ink text-cream">
+      {modal && (
+        <ConfirmModal
+          message={modal.message}
+          onConfirm={async () => { await modal.action(); setModal(null); }}
+          onCancel={() => setModal(null)}
+        />
+      )}
       <div className="pt-28 pb-10 px-8 md:px-14 border-b border-[rgba(201,169,110,0.12)]">
         <p className="section-label">Agent Panel</p>
         <div className="flex items-end justify-between gap-4 flex-wrap">
@@ -122,7 +136,7 @@ export default function Dashboard() {
                           className="text-[0.68rem] tracking-widest uppercase border border-[rgba(201,169,110,0.25)] px-3 py-1.5 text-warm hover:border-gold hover:text-gold transition-all">
                           Edit
                         </Link>
-                        <button onClick={() => deleteListing(pId)}
+                        <button onClick={() => requestDeleteListing(pId)}
                           className="text-[0.68rem] tracking-widest uppercase border border-rust/30 px-3 py-1.5 text-rust hover:bg-rust hover:text-white transition-all">
                           Del
                         </button>
@@ -161,7 +175,7 @@ export default function Dashboard() {
                               Mark Read
                             </button>
                           )}
-                          <button onClick={() => deleteEnquiry(eId)}
+                          <button onClick={() => requestDeleteEnquiry(eId)}
                             className="text-[0.65rem] tracking-widest uppercase border border-rust/30 px-3 py-1 text-rust hover:bg-rust hover:text-white transition-all">
                             Delete
                           </button>

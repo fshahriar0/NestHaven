@@ -30,16 +30,20 @@ export function AuthProvider({ children }) {
     return data;
   };
 
-  const logout = () => {
+  // Refresh token is now an httpOnly cookie — browser sends it automatically
+  const logout = async () => {
     localStorage.removeItem('nhToken');
     localStorage.removeItem('nhUser');
     setToken(null);
     setUser(null);
+    // Backend clears the httpOnly cookie and invalidates the DB token
+    api.post('/auth/logout').catch(() => {});
   };
 
   const persist = (data) => {
+    // Store only the access token + user profile; refresh token lives in httpOnly cookie
     localStorage.setItem('nhToken', data.token);
-    localStorage.setItem('nhUser', JSON.stringify(data));
+    localStorage.setItem('nhUser',  JSON.stringify(data));
     setToken(data.token);
     setUser(data);
   };
@@ -48,7 +52,7 @@ export function AuthProvider({ children }) {
   const isAdmin = user?.role === 'admin';
 
   return (
-    <AuthContext.Provider value={{ user, token, loading, login, register, logout, isAgent, isAdmin }}>
+    <AuthContext.Provider value={{ user, token, loading, login, register, logout, persist, isAgent, isAdmin }}>
       {children}
     </AuthContext.Provider>
   );

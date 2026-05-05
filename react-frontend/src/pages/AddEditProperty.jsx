@@ -21,8 +21,9 @@ export default function AddEditProperty() {
   const navigate = useNavigate();
 
   const [form, setForm]         = useState(DEFAULTS);
-  const [images, setImages]     = useState([]);
-  const [previews, setPreviews] = useState([]);
+  const [existingImages, setExistingImages] = useState([]); // URLs already on server
+  const [newImages, setNewImages]           = useState([]); // new File objects
+  const [previews, setPreviews]             = useState([]); // all previews
   const [errors, setErrors]     = useState({});
   const [loading, setLoading]   = useState(isEdit);
   const [saving, setSaving]     = useState(false);
@@ -54,6 +55,7 @@ export default function AddEditProperty() {
           hasStorage:    p.hasStorage    ?? false,
           isPetFriendly: p.isPetFriendly ?? false,
         });
+        setExistingImages(p.images || []);
         setPreviews(p.images || []);
       })
       .catch(() => navigate('/dashboard'))
@@ -74,8 +76,14 @@ export default function AddEditProperty() {
 
   const handleImages = (e) => {
     const files = Array.from(e.target.files);
-    setImages(files);
-    setPreviews(files.map(f => URL.createObjectURL(f)));
+    setNewImages(files);
+    setPreviews([...existingImages, ...files.map(f => URL.createObjectURL(f))]);
+  };
+
+  const removeExistingImage = (url) => {
+    const updated = existingImages.filter(u => u !== url);
+    setExistingImages(updated);
+    setPreviews([...updated, ...newImages.map(f => URL.createObjectURL(f))]);
   };
 
   const handleSubmit = async (e) => {
@@ -117,8 +125,8 @@ export default function AddEditProperty() {
 
       const fd = new FormData();
       // Send non-file fields as a JSON string (backend parseBody reads req.body.data)
-      fd.append('data', JSON.stringify(payload));
-      images.forEach(f => fd.append('images', f));
+      fd.append('data', JSON.stringify({ ...payload, existingImages }));
+      newImages.forEach(f => fd.append('images', f));
 
       if (isEdit) {
         await api.put(`/listings/${id}`, fd, { headers: { 'Content-Type': 'multipart/form-data' } });
@@ -269,11 +277,23 @@ export default function AddEditProperty() {
           </label>
           {previews.length > 0 && (
             <div className="flex gap-2 mt-3 overflow-x-auto pb-1">
-              {previews.map((src, i) => (
-                <div key={i} className="w-24 h-16 shrink-0 overflow-hidden">
-                  <img src={src} alt="" className="w-full h-full object-cover" />
-                </div>
-              ))}
+              {previews.map((src, i) => {
+                const isExisting = existingImages.includes(src);
+                return (
+                  <div key={i} className="relative w-24 h-16 shrink-0 overflow-hidden group">
+                    <img src={src} alt="" className="w-full h-full object-cover" />
+                    {isExisting && (
+                      <button
+                        type="button"
+                        onClick={() => removeExistingImage(src)}
+                        className="absolute inset-0 bg-black/60 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center text-white text-xs"
+                      >
+                        ✕ Remove
+                      </button>
+                    )}
+                  </div>
+                );
+              })}
             </div>
           )}
         </div>

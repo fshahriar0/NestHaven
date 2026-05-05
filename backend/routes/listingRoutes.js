@@ -8,7 +8,7 @@ const { protect, authorizeRoles } = require('../middleware/authMiddleware');
 const { upload } = require('../config/cloudinary');
 
 // /my must come BEFORE /:id so Express doesn't treat "my" as an id param
-router.get('/my',  protect, getMyListings);
+router.get('/my', protect, getMyListings);
 
 router.get('/',    getAllListings);
 router.post('/',   protect, authorizeRoles('seller', 'agent', 'admin'), upload.array('images', 10), createListing);

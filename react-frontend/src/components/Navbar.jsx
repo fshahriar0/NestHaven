@@ -61,6 +61,9 @@ export default function Navbar() {
                   Admin
                 </Link>
               )}
+              <Link to="/profile" className="hidden md:block text-[0.72rem] tracking-widest uppercase text-warm/60 hover:text-gold transition-colors">
+                Profile
+              </Link>
               <button onClick={handleLogout} className="btn-outline text-[0.72rem] px-4 py-2 hidden md:block">
                 Sign Out
               </button>
@@ -97,6 +100,7 @@ export default function Navbar() {
           {user && <Link to="/favorites" className={navLink} onClick={() => setMenuOpen(false)}>Saved</Link>}
           {(isAgent || isAdmin) && <Link to="/dashboard" className={navLink} onClick={() => setMenuOpen(false)}>Dashboard</Link>}
           {isAdmin && <Link to="/admin" className="text-rust text-[0.78rem] tracking-[0.12em] uppercase" onClick={() => setMenuOpen(false)}>Admin Panel</Link>}
+          {user && <Link to="/profile" className={navLink} onClick={() => setMenuOpen(false)}>Profile</Link>}
           {user
             ? <button onClick={() => { handleLogout(); setMenuOpen(false); }} className="text-left text-warm text-[0.78rem] tracking-[0.12em] uppercase hover:text-gold">Sign Out</button>
             : <>

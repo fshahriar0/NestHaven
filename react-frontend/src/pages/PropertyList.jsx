@@ -3,9 +3,9 @@ import { useSearchParams } from 'react-router-dom';
 import api from '../api/axios';
 import { normalizeProperty } from '../api/normalize';
 import PropertyCard from '../components/PropertyCard';
+import PropertyCardSkeleton from '../components/PropertyCardSkeleton';
 import FilterSidebar from '../components/FilterSidebar';
 import Pagination from '../components/Pagination';
-import LoadingSpinner from '../components/LoadingSpinner';
 import Footer from '../components/Footer';
 
 const EMPTY_FILTERS = {
@@ -101,7 +101,9 @@ export default function PropertyList() {
           {/* Grid */}
           <div className="flex-1 min-w-0">
             {loading
-              ? <LoadingSpinner fullPage={false} />
+              ? <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-0.5">
+                  {Array.from({ length: 6 }).map((_, i) => <PropertyCardSkeleton key={i} />)}
+                </div>
               : data.content.length > 0
                 ? <>
                     <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-0.5">

@@ -16,11 +16,11 @@ export default function Footer() {
 
           {[
             { title: 'Browse', links: [
-              { label: 'Apartments for Sale', to: '/properties?type=BUY&category=APARTMENT' },
-              { label: 'Houses for Sale',     to: '/properties?type=BUY&category=HOUSE' },
-              { label: 'Villas & Cottages',   to: '/properties?category=VILLA' },
-              { label: 'For Rent',            to: '/properties?type=RENT' },
-              { label: 'New Builds',          to: '/properties?type=NEW' },
+              { label: 'Apartments for Sale', to: '/properties?type=sale&propertyType=apartment' },
+              { label: 'Houses for Sale',     to: '/properties?type=sale&propertyType=house' },
+              { label: 'Villas & Cottages',   to: '/properties?propertyType=villa' },
+              { label: 'For Rent',            to: '/properties?type=rent' },
+              { label: 'New Builds',          to: '/properties?type=new' },
             ]},
             { title: 'Cities', links: [
               { label: 'Helsinki',   to: '/properties?city=Helsinki' },
@@ -30,9 +30,11 @@ export default function Footer() {
               { label: 'Oulu',      to: '/properties?city=Oulu' },
             ]},
             { title: 'Company', links: [
-              { label: 'Our Agents', to: '/agents' },
-              { label: 'Register',   to: '/register' },
-              { label: 'Sign In',    to: '/login' },
+              { label: 'Our Agents',    to: '/agents' },
+              { label: 'Register',      to: '/register' },
+              { label: 'Sign In',       to: '/login' },
+              { label: 'Terms of Service', to: '/terms' },
+              { label: 'Privacy Policy',   to: '/privacy' },
             ]},
           ].map((col) => (
             <div key={col.title}>
@@ -51,7 +53,7 @@ export default function Footer() {
         </div>
 
         <div className="border-t border-[rgba(201,169,110,0.12)] pt-6 flex flex-col sm:flex-row justify-between items-center gap-3">
-          <p className="text-[0.74rem] text-warm/25">© 2024 NestHaven Oy. All rights reserved.</p>
+          <p className="text-[0.74rem] text-warm/25">© {new Date().getFullYear()} NestHaven Oy. All rights reserved.</p>
           <p className="text-[0.68rem] text-warm/20">Thesis Project — Web-Based Property Marketplace</p>
         </div>
       </div>

@@ -4,6 +4,7 @@ import api from '../api/axios';
 import { normalizeProperty } from '../api/normalize';
 import ImageGallery from '../components/ImageGallery';
 import LoadingSpinner from '../components/LoadingSpinner';
+import ConfirmModal from '../components/ConfirmModal';
 import Footer from '../components/Footer';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
@@ -22,6 +23,7 @@ export default function PropertyDetail() {
 
   const [property, setProperty] = useState(null);
   const [loading, setLoading]   = useState(true);
+  const [modal, setModal]       = useState(null);
   const [fav, setFav]           = useState(false);
   const [inquiry, setInquiry]   = useState({ name: user?.name || '', email: user?.email || '', phone: '', message: '' });
   const [sending, setSending]   = useState(false);
@@ -45,12 +47,14 @@ export default function PropertyDetail() {
     showToast(fav ? 'Removed from favourites.' : 'Saved to favourites.');
   };
 
-  const handleDelete = async () => {
-    if (!confirm('Delete this property?')) return;
-    await api.delete(`/listings/${id}`);
-    showToast('Property deleted.');
-    navigate('/dashboard');
-  };
+  const handleDelete = () => setModal({
+    message: 'Delete this property? This cannot be undone.',
+    action: async () => {
+      await api.delete(`/listings/${id}`);
+      showToast('Property deleted.');
+      navigate('/dashboard');
+    },
+  });
 
   const sendInquiry = async (e) => {
     e.preventDefault();
@@ -71,6 +75,7 @@ export default function PropertyDetail() {
   if (!property) return null;
 
   const p = property;
+
   const badge    = TYPE_BADGE[p.type] || TYPE_BADGE.sale;
   const agent    = p.agent || p.owner;
   const agentId  = agent?._id?.toString() || agent?.id;
@@ -89,6 +94,13 @@ export default function PropertyDetail() {
 
   return (
     <div className="min-h-screen bg-ink text-cream">
+      {modal && (
+        <ConfirmModal
+          message={modal.message}
+          onConfirm={async () => { await modal.action(); setModal(null); }}
+          onCancel={() => setModal(null)}
+        />
+      )}
       <div className="max-w-screen-xl mx-auto px-6 md:px-14 pt-28 pb-16">
 
         {/* Breadcrumb */}

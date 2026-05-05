@@ -1,69 +1,87 @@
+import { lazy, Suspense } from 'react';
 import { BrowserRouter as Router, Routes, Route } from 'react-router-dom';
 import { AuthProvider } from './context/AuthContext';
 import { ToastProvider } from './context/ToastContext';
 import Navbar from './components/Navbar';
 import ProtectedRoute from './components/ProtectedRoute';
+import ErrorBoundary from './components/ErrorBoundary';
+import LoadingSpinner from './components/LoadingSpinner';
 
-import Home           from './pages/Home';
-import Login          from './pages/Login';
-import Register       from './pages/Register';
-import PropertyList   from './pages/PropertyList';
-import PropertyDetail from './pages/PropertyDetail';
-import AgentList      from './pages/AgentList';
-import AgentProfile   from './pages/AgentProfile';
-import Favorites      from './pages/Favorites';
-import Dashboard      from './pages/Dashboard';
-import AddEditProperty from './pages/AddEditProperty';
-import AdminPanel     from './pages/AdminPanel';
+const Home            = lazy(() => import('./pages/Home'));
+const Login           = lazy(() => import('./pages/Login'));
+const Register        = lazy(() => import('./pages/Register'));
+const ForgotPassword  = lazy(() => import('./pages/ForgotPassword'));
+const ResetPassword   = lazy(() => import('./pages/ResetPassword'));
+const VerifyEmail     = lazy(() => import('./pages/VerifyEmail'));
+const PropertyList    = lazy(() => import('./pages/PropertyList'));
+const PropertyDetail  = lazy(() => import('./pages/PropertyDetail'));
+const AgentList       = lazy(() => import('./pages/AgentList'));
+const AgentProfile    = lazy(() => import('./pages/AgentProfile'));
+const Favorites       = lazy(() => import('./pages/Favorites'));
+const Dashboard       = lazy(() => import('./pages/Dashboard'));
+const AddEditProperty = lazy(() => import('./pages/AddEditProperty'));
+const AdminPanel      = lazy(() => import('./pages/AdminPanel'));
+const Profile         = lazy(() => import('./pages/Profile'));
+const NotFound        = lazy(() => import('./pages/NotFound'));
+const ServerError     = lazy(() => import('./pages/ServerError'));
+const TermsOfService  = lazy(() => import('./pages/TermsOfService'));
+const PrivacyPolicy   = lazy(() => import('./pages/PrivacyPolicy'));
 
 export default function App() {
   return (
-    <AuthProvider>
-      <ToastProvider>
-        <Router>
-          <Navbar />
-          <Routes>
-            {/* Public */}
-            <Route path="/"                 element={<Home />} />
-            <Route path="/login"            element={<Login />} />
-            <Route path="/register"         element={<Register />} />
-            <Route path="/properties"       element={<PropertyList />} />
-            <Route path="/properties/:id"   element={<PropertyDetail />} />
-            <Route path="/agents"           element={<AgentList />} />
-            <Route path="/agents/:id"       element={<AgentProfile />} />
+    <ErrorBoundary>
+      <AuthProvider>
+        <ToastProvider>
+          <Router>
+            <Navbar />
+            <Suspense fallback={<LoadingSpinner />}>
+              <Routes>
+                {/* Public */}
+                <Route path="/"                           element={<Home />} />
+                <Route path="/login"                      element={<Login />} />
+                <Route path="/register"                   element={<Register />} />
+                <Route path="/forgot-password"            element={<ForgotPassword />} />
+                <Route path="/reset-password/:token"      element={<ResetPassword />} />
+                <Route path="/verify-email/:token"        element={<VerifyEmail />} />
+                <Route path="/properties"                 element={<PropertyList />} />
+                <Route path="/properties/:id"             element={<PropertyDetail />} />
+                <Route path="/agents"                     element={<AgentList />} />
+                <Route path="/agents/:id"                 element={<AgentProfile />} />
+                <Route path="/terms"                      element={<TermsOfService />} />
+                <Route path="/privacy"                    element={<PrivacyPolicy />} />
+                <Route path="/500"                        element={<ServerError />} />
 
-            {/* Protected: any logged-in user */}
-            <Route path="/favorites" element={
-              <ProtectedRoute><Favorites /></ProtectedRoute>
-            } />
+                {/* Protected: any logged-in user */}
+                <Route path="/favorites" element={
+                  <ProtectedRoute><Favorites /></ProtectedRoute>
+                } />
+                <Route path="/profile" element={
+                  <ProtectedRoute><Profile /></ProtectedRoute>
+                } />
 
-            {/* Protected: AGENT or ADMIN */}
-            <Route path="/dashboard" element={
-              <ProtectedRoute roles={['agent','seller','admin']}><Dashboard /></ProtectedRoute>
-            } />
-            <Route path="/dashboard/add" element={
-              <ProtectedRoute roles={['agent','seller','admin']}><AddEditProperty /></ProtectedRoute>
-            } />
-            <Route path="/dashboard/edit/:id" element={
-              <ProtectedRoute roles={['agent','seller','admin']}><AddEditProperty /></ProtectedRoute>
-            } />
+                {/* Protected: seller / agent / admin */}
+                <Route path="/dashboard" element={
+                  <ProtectedRoute roles={['agent','seller','admin']}><Dashboard /></ProtectedRoute>
+                } />
+                <Route path="/dashboard/add" element={
+                  <ProtectedRoute roles={['agent','seller','admin']}><AddEditProperty /></ProtectedRoute>
+                } />
+                <Route path="/dashboard/edit/:id" element={
+                  <ProtectedRoute roles={['agent','seller','admin']}><AddEditProperty /></ProtectedRoute>
+                } />
 
-            {/* Protected: ADMIN only */}
-            <Route path="/admin" element={
-              <ProtectedRoute roles={['admin']}><AdminPanel /></ProtectedRoute>
-            } />
+                {/* Protected: admin only */}
+                <Route path="/admin" element={
+                  <ProtectedRoute roles={['admin']}><AdminPanel /></ProtectedRoute>
+                } />
 
-            {/* 404 fallback */}
-            <Route path="*" element={
-              <div className="min-h-screen bg-ink flex flex-col items-center justify-center text-center px-4">
-                <p className="font-serif text-8xl font-light text-gold/20 mb-4">404</p>
-                <p className="text-warm/50 text-lg mb-8">Page not found</p>
-                <a href="/" className="btn-gold">Return Home</a>
-              </div>
-            } />
-          </Routes>
-        </Router>
-      </ToastProvider>
-    </AuthProvider>
+                {/* 404 fallback */}
+                <Route path="*" element={<NotFound />} />
+              </Routes>
+            </Suspense>
+          </Router>
+        </ToastProvider>
+      </AuthProvider>
+    </ErrorBoundary>
   );
 }

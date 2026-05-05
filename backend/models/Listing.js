@@ -54,14 +54,24 @@ const listingSchema = new mongoose.Schema({
   },
   status: {
     type: String,
-    enum: ['active', 'sold', 'rented', 'inactive'],
+    enum: ['active', 'pending', 'sold', 'rented', 'inactive'],
     default: 'active'
   },
   views: {
     type: Number,
     default: 0,
     min: 0
-  }
+  },
+
+  // Admin moderation — listings start as 'pending' until admin approves
+  approvalStatus: {
+    type: String,
+    enum: ['pending', 'approved', 'rejected'],
+    default: 'pending',
+  },
+
+  // Soft delete
+  deletedAt: { type: Date, default: null },
 }, {
   timestamps: true
 });
@@ -75,10 +85,11 @@ listingSchema.index({ status: 1 });
 listingSchema.index({ createdAt: -1 });
 listingSchema.index({ owner: 1 });
 
-// Compound index for the most common search: city + type + price
-listingSchema.index({ status: 1, 'location.city': 1, type: 1, price: 1 });
+// Compound index for the most common search: approval + city + type + price
+listingSchema.index({ approvalStatus: 1, status: 1, 'location.city': 1, type: 1, price: 1 });
 
 // Text index for future full-text search capability
 listingSchema.index({ title: 'text', description: 'text' });
+listingSchema.index({ deletedAt: 1 });
 
-module.exports = mongoose.model('Listing', listingSchema);
+module.exports = mongoose.models.Listing || mongoose.model('Listing', listingSchema);

@@ -51,6 +51,13 @@ export default function Login() {
 
           <h2 className="font-serif text-3xl font-light mb-8 leading-tight">Welcome<br />Back</h2>
 
+          {/* Success message after password reset */}
+          {location.state?.message && (
+            <div className="mb-6 bg-[rgba(122,140,110,0.12)] border-l-2 border-sage px-4 py-3 text-sm text-[rgba(15,15,13,0.7)]">
+              {location.state.message}
+            </div>
+          )}
+
           <form onSubmit={handleSubmit} noValidate className="space-y-5">
             <div>
               <label className="form-label">Email Address</label>
@@ -65,7 +72,15 @@ export default function Login() {
             </div>
 
             <div>
-              <label className="form-label">Password</label>
+              <div className="flex items-center justify-between mb-1">
+                <label className="form-label mb-0">Password</label>
+                <Link
+                  to="/forgot-password"
+                  className="text-[0.72rem] text-[rgba(15,15,13,0.45)] hover:text-ink transition-colors"
+                >
+                  Forgot password?
+                </Link>
+              </div>
               <input
                 type="password"
                 value={form.password}

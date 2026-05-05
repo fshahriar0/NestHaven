@@ -19,4 +19,4 @@ const favoriteSchema = new mongoose.Schema({
 favoriteSchema.index({ user: 1, listing: 1 }, { unique: true });
 favoriteSchema.index({ user: 1, createdAt: -1 });
 
-module.exports = mongoose.model('Favorite', favoriteSchema);
+module.exports = mongoose.models.Favorite || mongoose.model('Favorite', favoriteSchema);

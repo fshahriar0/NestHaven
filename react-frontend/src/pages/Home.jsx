@@ -3,8 +3,8 @@ import { useNavigate } from 'react-router-dom';
 import api from '../api/axios';
 import { normalizeProperty, normalizeAgent } from '../api/normalize';
 import PropertyCard from '../components/PropertyCard';
+import PropertyCardSkeleton from '../components/PropertyCardSkeleton';
 import Footer from '../components/Footer';
-import LoadingSpinner from '../components/LoadingSpinner';
 
 const HERO_IMGS = [
   'https://images.unsplash.com/photo-1600596542815-ffad4c1539a9?w=700&q=80',
@@ -155,7 +155,9 @@ export default function Home() {
         </div>
 
         {loadingF
-          ? <LoadingSpinner fullPage={false} />
+          ? <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-0.5">
+              {Array.from({ length: 4 }).map((_, i) => <PropertyCardSkeleton key={i} />)}
+            </div>
           : featured.length > 0
             ? <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-0.5">
                 {featured.map(p => <PropertyCard key={p.id} property={p} />)}
