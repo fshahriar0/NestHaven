@@ -49,5 +49,6 @@ enquirySchema.index({ sender: 1 });
 enquirySchema.index({ receiver: 1 });
 enquirySchema.index({ receiver: 1, status: 1 });
 enquirySchema.index({ createdAt: -1 });
+enquirySchema.index({ sender: 1, listing: 1 }, { unique: true });
 
 module.exports = mongoose.models.Enquiry || mongoose.model('Enquiry', enquirySchema);

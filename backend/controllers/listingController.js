@@ -174,8 +174,10 @@ const updateListing = async (req, res, next) => {
     const errors = validateListingBody(body);
     if (errors.length) return res.status(400).json({ errors });
 
-    // Merge: keep existing server URLs + append any newly uploaded files
-    const existingImages = Array.isArray(body.existingImages) ? body.existingImages : [];
+    // Only allow Cloudinary URLs as existing images to prevent SSRF via the image field
+    const CLOUDINARY_PREFIX = 'https://res.cloudinary.com/';
+    const existingImages = (Array.isArray(body.existingImages) ? body.existingImages : [])
+      .filter((url) => typeof url === 'string' && url.startsWith(CLOUDINARY_PREFIX));
     const newImageUrls   = req.files && req.files.length > 0
       ? await processImages(req.files)
       : [];

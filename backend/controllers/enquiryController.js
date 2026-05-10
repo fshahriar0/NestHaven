@@ -27,6 +27,11 @@ const sendEnquiry = async (req, res, next) => {
       return res.status(400).json({ message: 'You cannot enquire about your own listing' });
     }
 
+    const alreadySent = await Enquiry.exists({ sender: req.user._id, listing: listingId });
+    if (alreadySent) {
+      return res.status(409).json({ message: 'You have already sent an enquiry for this listing' });
+    }
+
     const enquiry = await Enquiry.create({
       listing:  listingId,
       sender:   req.user._id,
@@ -81,11 +86,27 @@ const sendEnquiry = async (req, res, next) => {
 // @access  Private
 const getReceivedEnquiries = async (req, res, next) => {
   try {
-    const enquiries = await Enquiry.find({ receiver: req.user._id })
-      .populate('listing', 'title location price images')
-      .populate('sender',  'name email phone')
-      .sort({ createdAt: -1 });
-    res.json(enquiries);
+    const { page = 0, limit = 20 } = req.query;
+    const pageNum  = Math.max(0, parseInt(page,  10));
+    const limitNum = Math.min(50, Math.max(1, parseInt(limit, 10)));
+    const filter   = { receiver: req.user._id };
+
+    const [content, totalElements] = await Promise.all([
+      Enquiry.find(filter)
+        .populate('listing', 'title location price images')
+        .populate('sender',  'name email phone')
+        .sort({ createdAt: -1 })
+        .skip(pageNum * limitNum)
+        .limit(limitNum),
+      Enquiry.countDocuments(filter),
+    ]);
+
+    res.json({
+      content,
+      totalElements,
+      totalPages: Math.ceil(totalElements / limitNum),
+      page:       pageNum,
+    });
   } catch (err) {
     next(err);
   }
@@ -95,11 +116,27 @@ const getReceivedEnquiries = async (req, res, next) => {
 // @access  Private
 const getSentEnquiries = async (req, res, next) => {
   try {
-    const enquiries = await Enquiry.find({ sender: req.user._id })
-      .populate('listing',  'title location price images')
-      .populate('receiver', 'name email phone')
-      .sort({ createdAt: -1 });
-    res.json(enquiries);
+    const { page = 0, limit = 20 } = req.query;
+    const pageNum  = Math.max(0, parseInt(page,  10));
+    const limitNum = Math.min(50, Math.max(1, parseInt(limit, 10)));
+    const filter   = { sender: req.user._id };
+
+    const [content, totalElements] = await Promise.all([
+      Enquiry.find(filter)
+        .populate('listing',  'title location price images')
+        .populate('receiver', 'name email phone')
+        .sort({ createdAt: -1 })
+        .skip(pageNum * limitNum)
+        .limit(limitNum),
+      Enquiry.countDocuments(filter),
+    ]);
+
+    res.json({
+      content,
+      totalElements,
+      totalPages: Math.ceil(totalElements / limitNum),
+      page:       pageNum,
+    });
   } catch (err) {
     next(err);
   }

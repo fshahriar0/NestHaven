@@ -59,11 +59,13 @@ runIntegration('POST /api/v1/auth/register', () => {
     cookie = res.headers['set-cookie'];
   });
 
-  it('rejects duplicate email with 409', async () => {
+  it('returns 200 with no token for duplicate email (enumeration prevention)', async () => {
     const res = await request(app)
       .post('/api/v1/auth/register')
       .send({ name: 'Dup', email: 'vitest_buyer@test.fi', password: 'Test1234', role: 'buyer' });
-    expect(res.status).toBe(409);
+    expect(res.status).toBe(200);
+    expect(res.body).not.toHaveProperty('token');
+    expect(res.body).toHaveProperty('message');
   });
 
   it('rejects short password with 400', async () => {

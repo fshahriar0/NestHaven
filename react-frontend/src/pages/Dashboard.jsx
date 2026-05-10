@@ -24,7 +24,7 @@ export default function Dashboard() {
       api.get('/enquiries/received'),
     ]).then(([l, e]) => {
       setListings((l.data.content || []).map(normalizeProperty));
-      setEnquiries(e.data);
+      setEnquiries(e.data.content || []);
     }).catch(() => showToast('Failed to load data.', 'error'))
       .finally(() => setLoading(false));
   };

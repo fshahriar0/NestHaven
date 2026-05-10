@@ -1,3 +1,4 @@
+const Sentry       = require('@sentry/node');
 const express      = require('express');
 const mongoose     = require('mongoose');
 const cors         = require('cors');
@@ -13,6 +14,15 @@ dotenv.config();
 // ── Startup validation ──────────────────────────────────────────────────────
 if (!process.env.JWT_SECRET)  { console.error('FATAL: JWT_SECRET is not set'); process.exit(1); }
 if (!process.env.MONGO_URI)   { console.error('FATAL: MONGO_URI is not set');  process.exit(1); }
+
+// ── Sentry (must be initialised before any other require) ──────────────────
+if (process.env.SENTRY_DSN) {
+  Sentry.init({
+    dsn:              process.env.SENTRY_DSN,
+    environment:      process.env.NODE_ENV || 'development',
+    tracesSampleRate: process.env.NODE_ENV === 'production' ? 0.2 : 1.0,
+  });
+}
 
 const app = express();
 
@@ -81,6 +91,7 @@ app.use((err, _req, res, _next) => {
   const status  = err.status || err.statusCode || 500;
   const message = err.message || 'Internal Server Error';
   if (process.env.NODE_ENV !== 'production') console.error(err.stack);
+  if (process.env.SENTRY_DSN && status >= 500) Sentry.captureException(err);
   res.status(status).json({ message });
 });
 
