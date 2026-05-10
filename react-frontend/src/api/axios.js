@@ -1,19 +1,29 @@
 import axios from 'axios';
 
+const BASE_URL = import.meta.env.VITE_API_URL ?? '/api/v1';
+
 const api = axios.create({
-  baseURL:         import.meta.env.VITE_API_URL ?? '/api/v1',
+  baseURL:         BASE_URL,
   headers:         { 'Content-Type': 'application/json' },
   withCredentials: true, // send httpOnly refresh-token cookie on every request
 });
 
-// Attach access token to every request
+// In-memory access token — never written to localStorage or sessionStorage.
+// Survives navigation within the SPA; lost on hard refresh (restored via
+// POST /auth/refresh which reads the httpOnly cookie automatically on mount).
+let _accessToken = null;
+
+export const setAccessToken = (token) => { _accessToken = token; };
+export const getAccessToken = () => _accessToken;
+
+// Attach access token to every outbound request
 api.interceptors.request.use((config) => {
-  const token = localStorage.getItem('nhToken');
-  if (token) config.headers.Authorization = `Bearer ${token}`;
+  if (_accessToken) config.headers.Authorization = `Bearer ${_accessToken}`;
   return config;
 });
 
-// Refresh token queue — prevents multiple concurrent refresh calls
+// Refresh token queue — prevents multiple concurrent refresh calls when several
+// requests fail with 401 at the same time.
 let isRefreshing = false;
 let refreshQueue = [];
 
@@ -25,8 +35,8 @@ const processQueue = (error, token = null) => {
 };
 
 const clearAuth = () => {
-  localStorage.removeItem('nhToken');
-  localStorage.removeItem('nhUser');
+  _accessToken = null;
+  delete api.defaults.headers.common.Authorization;
   window.location.href = '/login';
 };
 
@@ -49,13 +59,15 @@ api.interceptors.response.use(
       isRefreshing    = true;
 
       try {
-        // Cookie is sent automatically via withCredentials — no body needed
+        // Use raw axios (not the api instance) so this call bypasses the response
+        // interceptor and cannot trigger another refresh loop on failure.
+        // Use api.defaults.baseURL so the correct URL is used in production too.
         const { data } = await axios.post(
-          '/api/v1/auth/refresh',
+          `${BASE_URL}/auth/refresh`,
           {},
           { withCredentials: true }
         );
-        localStorage.setItem('nhToken', data.token);
+        setAccessToken(data.token);
         api.defaults.headers.common.Authorization = `Bearer ${data.token}`;
         processQueue(null, data.token);
         original.headers.Authorization = `Bearer ${data.token}`;

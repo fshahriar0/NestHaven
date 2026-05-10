@@ -17,6 +17,10 @@ const hashToken = (token) =>
 
 const REFRESH_EXPIRY_MS = 30 * 24 * 60 * 60 * 1000; // 30 days
 
+// Minimal HTML escaper for user-controlled values placed inside email templates
+const esc = (s) =>
+  String(s ?? '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+
 // httpOnly cookie settings — Secure + SameSite=None in production for cross-origin
 const cookieOptions = () => ({
   httpOnly: true,
@@ -24,6 +28,28 @@ const cookieOptions = () => ({
   sameSite: process.env.NODE_ENV === 'production' ? 'none' : 'lax',
   maxAge:   REFRESH_EXPIRY_MS,
   path:     '/',
+});
+
+// clearCookie must match the same attributes used when the cookie was set,
+// otherwise some browsers (Safari, Firefox strict) will not clear it.
+const clearCookieOptions = () => ({
+  httpOnly: true,
+  secure:   process.env.NODE_ENV === 'production',
+  sameSite: process.env.NODE_ENV === 'production' ? 'none' : 'lax',
+  path:     '/',
+});
+
+// Shared user shape returned in auth responses
+const userPayload = (user) => ({
+  _id:                     user._id,
+  name:                    user.name,
+  email:                   user.email,
+  role:                    user.role,
+  emailVerified:           user.emailVerified,
+  agentVerified:           user.agentVerified,
+  agentVerificationStatus: user.agentVerificationStatus,
+  avatar:                  user.avatar,
+  phone:                   user.phone,
 });
 
 // ── Register ────────────────────────────────────────────────────────────────
@@ -34,8 +60,34 @@ const register = async (req, res, next) => {
   try {
     const { name, email, password, role, phone } = req.body;
 
-    if (await User.findOne({ email, deletedAt: null })) {
-      return res.status(409).json({ message: 'An account with this email already exists' });
+    // Email enumeration fix: never confirm whether an address is registered.
+    // If the email already exists, notify the owner silently and return the
+    // same generic message as a successful registration.
+    const existingUser = await User.findOne({ email, deletedAt: null });
+    if (existingUser) {
+      const loginUrl = `${process.env.CLIENT_URL || 'http://localhost:5173'}/login`;
+      const resetUrl = `${process.env.CLIENT_URL || 'http://localhost:5173'}/forgot-password`;
+      sendEmail({
+        to:      email,
+        subject: 'NestHaven — Someone tried to register with your email',
+        html: `
+          <div style="font-family:sans-serif;max-width:560px;margin:0 auto;background:#0f0f0d;padding:40px;color:#f5f0e8">
+            <h2 style="color:#c9a96e;font-weight:300;margin-bottom:8px">Unexpected registration attempt</h2>
+            <p style="color:#e8dece;margin-bottom:24px">
+              Hi ${esc(existingUser.name)}, someone tried to create a NestHaven account using your email address.
+              If that was you and you forgot your password, you can reset it below.
+              If you did not attempt this, no action is needed — your account is safe.
+            </p>
+            <a href="${loginUrl}" style="display:inline-block;background:#c9a96e;color:#0f0f0d;padding:12px 28px;text-decoration:none;font-weight:600;letter-spacing:1px;margin-right:8px">
+              SIGN IN
+            </a>
+            <a href="${resetUrl}" style="display:inline-block;border:1px solid #c9a96e;color:#c9a96e;padding:12px 28px;text-decoration:none;font-weight:600;letter-spacing:1px">
+              RESET PASSWORD
+            </a>
+          </div>`,
+      }).catch(() => {});
+      // Return the identical message — client cannot distinguish new vs existing
+      return res.status(200).json({ message: 'Check your email to complete registration.' });
     }
 
     const allowedRoles   = ['buyer', 'seller', 'agent'];
@@ -69,7 +121,7 @@ const register = async (req, res, next) => {
         html: `
           <div style="font-family:sans-serif;max-width:560px;margin:0 auto;background:#0f0f0d;padding:40px;color:#f5f0e8">
             <h2 style="color:#c9a96e;font-weight:300;margin-bottom:8px">Welcome to NestHaven</h2>
-            <p style="color:#e8dece;margin-bottom:24px">Hi ${user.name}, please verify your email to activate your account.</p>
+            <p style="color:#e8dece;margin-bottom:24px">Hi ${esc(user.name)}, please verify your email to activate your account.</p>
             <a href="${verifyUrl}" style="display:inline-block;background:#c9a96e;color:#0f0f0d;padding:12px 28px;text-decoration:none;font-weight:600;letter-spacing:1px">
               VERIFY EMAIL
             </a>
@@ -87,16 +139,7 @@ const register = async (req, res, next) => {
     await user.save();
 
     res.cookie('nhRefresh', rawRefresh, cookieOptions());
-    res.status(201).json({
-      _id:                    user._id,
-      name:                   user.name,
-      email:                  user.email,
-      role:                   user.role,
-      emailVerified:          user.emailVerified,
-      agentVerified:          user.agentVerified,
-      agentVerificationStatus: user.agentVerificationStatus,
-      token:                  accessToken,
-    });
+    res.status(201).json({ ...userPayload(user), token: accessToken });
   } catch (err) {
     next(err);
   }
@@ -122,16 +165,7 @@ const login = async (req, res, next) => {
     await user.save();
 
     res.cookie('nhRefresh', rawRefresh, cookieOptions());
-    res.json({
-      _id:                    user._id,
-      name:                   user.name,
-      email:                  user.email,
-      role:                   user.role,
-      emailVerified:          user.emailVerified,
-      agentVerified:          user.agentVerified,
-      agentVerificationStatus: user.agentVerificationStatus,
-      token:                  accessToken,
-    });
+    res.json({ ...userPayload(user), token: accessToken });
   } catch (err) {
     next(err);
   }
@@ -151,6 +185,8 @@ const getProfile = async (req, res, next) => {
 };
 
 // ── Refresh access token ─────────────────────────────────────────────────────
+// Returns both the new token AND the user profile so the frontend can restore
+// full auth state on app mount from the httpOnly cookie alone (no localStorage).
 const refreshAccessToken = async (req, res, next) => {
   try {
     const refreshToken = req.cookies?.nhRefresh;
@@ -172,7 +208,7 @@ const refreshAccessToken = async (req, res, next) => {
     await user.save();
 
     res.cookie('nhRefresh', rawRefresh, cookieOptions());
-    res.json({ token: generateAccessToken(user._id) });
+    res.json({ token: generateAccessToken(user._id), user: userPayload(user) });
   } catch (err) {
     next(err);
   }
@@ -272,7 +308,8 @@ const logout = async (req, res, next) => {
         { $unset: { refreshToken: '', refreshTokenExpires: '' } }
       );
     }
-    res.clearCookie('nhRefresh', { path: '/' });
+    // Must match the same attributes the cookie was set with, or browsers won't clear it
+    res.clearCookie('nhRefresh', clearCookieOptions());
     res.json({ message: 'Logged out successfully' });
   } catch (err) {
     next(err);
@@ -299,7 +336,7 @@ const resetPassword = async (req, res, next) => {
     user.refreshTokenExpires  = undefined;
     await user.save();
 
-    res.clearCookie('nhRefresh', { path: '/' });
+    res.clearCookie('nhRefresh', clearCookieOptions());
     res.json({ message: 'Password reset successful. Please log in.' });
   } catch (err) {
     next(err);

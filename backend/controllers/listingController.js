@@ -130,16 +130,29 @@ const getAllListings = async (req, res, next) => {
 };
 
 // @route   GET /api/v1/listings/:id
-// @access  Public
+// @access  Public (approved listings only) / Owner / Admin
 const getListingById = async (req, res, next) => {
   try {
-    const listing = await Listing.findOneAndUpdate(
-      { _id: req.params.id, deletedAt: null },
-      { $inc: { views: 1 } },
-      { new: true }
-    ).populate('owner', 'name email phone avatar');
+    const listing = await Listing.findOne({ _id: req.params.id, deletedAt: null })
+      .populate('owner', 'name email phone avatar');
 
     if (!listing) return res.status(404).json({ message: 'Listing not found' });
+
+    // Non-approved listings are only visible to the owner and admins
+    if (listing.approvalStatus !== 'approved') {
+      const isOwner = req.user?._id?.toString() === listing.owner._id?.toString();
+      const isAdmin = req.user?.role === 'admin';
+      if (!isOwner && !isAdmin) {
+        return res.status(404).json({ message: 'Listing not found' });
+      }
+    }
+
+    // Only count views from users who are not the listing owner
+    const isOwner = req.user?._id?.toString() === listing.owner._id?.toString();
+    if (!isOwner) {
+      Listing.findByIdAndUpdate(req.params.id, { $inc: { views: 1 } }).catch(() => {});
+    }
+
     res.json(listing);
   } catch (err) {
     next(err);

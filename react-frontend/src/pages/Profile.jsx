@@ -4,8 +4,10 @@ import api from '../api/axios';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
 
+
+
 export default function Profile() {
-  const { user, persist } = useAuth();
+  const { user, updateUser } = useAuth();
   const { showToast } = useToast();
   const navigate = useNavigate();
 
@@ -35,9 +37,8 @@ export default function Profile() {
         headers: { 'Content-Type': 'multipart/form-data' },
       });
 
-      // Preserve tokens — only update mutable profile fields
-      const stored = JSON.parse(localStorage.getItem('nhUser') || '{}');
-      persist({ ...stored, name: data.name, phone: data.phone, avatar: data.avatar });
+      // Update only the fields that changed — access token is untouched
+      updateUser({ name: data.name, phone: data.phone, avatar: data.avatar });
       showToast('Profile updated!');
       navigate(-1);
     } catch (err) {

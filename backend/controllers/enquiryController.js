@@ -4,6 +4,9 @@ const User       = require('../models/User');
 const sendEmail  = require('../utils/sendEmail');
 const { validationResult } = require('express-validator');
 
+const esc = (s) =>
+  String(s ?? '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+
 // @route   POST /api/v1/enquiries
 // @access  Private
 const sendEnquiry = async (req, res, next) => {
@@ -50,15 +53,15 @@ const sendEnquiry = async (req, res, next) => {
         html: `
           <div style="font-family:sans-serif;max-width:560px;margin:0 auto;background:#0f0f0d;padding:40px;color:#f5f0e8">
             <h2 style="color:#c9a96e;font-weight:300;margin-bottom:8px">New Enquiry Received</h2>
-            <p style="color:#e8dece;margin-bottom:4px">Hi ${owner.name}, you have a new enquiry on your listing:</p>
-            <p style="color:#c9a96e;margin-bottom:24px;font-style:italic">${listing.title}</p>
+            <p style="color:#e8dece;margin-bottom:4px">Hi ${esc(owner.name)}, you have a new enquiry on your listing:</p>
+            <p style="color:#c9a96e;margin-bottom:24px;font-style:italic">${esc(listing.title)}</p>
             <table style="width:100%;border-collapse:collapse;margin-bottom:24px">
-              <tr><td style="color:#888;padding:6px 0;width:80px">From</td><td style="color:#e8dece">${name}</td></tr>
-              <tr><td style="color:#888;padding:6px 0">Email</td><td style="color:#e8dece">${email}</td></tr>
-              ${phone ? `<tr><td style="color:#888;padding:6px 0">Phone</td><td style="color:#e8dece">${phone}</td></tr>` : ''}
+              <tr><td style="color:#888;padding:6px 0;width:80px">From</td><td style="color:#e8dece">${esc(name)}</td></tr>
+              <tr><td style="color:#888;padding:6px 0">Email</td><td style="color:#e8dece">${esc(email)}</td></tr>
+              ${phone ? `<tr><td style="color:#888;padding:6px 0">Phone</td><td style="color:#e8dece">${esc(phone)}</td></tr>` : ''}
             </table>
             <div style="background:#1a1a17;border-left:3px solid #c9a96e;padding:16px;margin-bottom:24px">
-              <p style="color:#e8dece;margin:0;line-height:1.6">${message}</p>
+              <p style="color:#e8dece;margin:0;line-height:1.6">${esc(message)}</p>
             </div>
             <a href="${listingUrl}" style="display:inline-block;background:#c9a96e;color:#0f0f0d;padding:12px 28px;text-decoration:none;font-weight:600;letter-spacing:1px">
               VIEW LISTING

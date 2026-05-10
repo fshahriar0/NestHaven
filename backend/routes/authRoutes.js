@@ -17,7 +17,7 @@ const { protect } = require('../middleware/authMiddleware');
 const { upload }  = require('../config/cloudinary');
 
 const registerValidation = [
-  body('name').trim().notEmpty().withMessage('Name is required'),
+  body('name').trim().notEmpty().withMessage('Name is required').isLength({ max: 100 }).withMessage('Name too long'),
   body('email').trim().isEmail().withMessage('Valid email is required').normalizeEmail(),
   body('password').isLength({ min: 6 }).withMessage('Password must be at least 6 characters'),
 ];

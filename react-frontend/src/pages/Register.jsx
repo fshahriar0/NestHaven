@@ -32,9 +32,15 @@ export default function Register() {
     if (Object.keys(errs).length) { setErrors(errs); return; }
     setLoading(true);
     try {
-      const user = await register(form);
-      showToast(`Welcome to NestHaven, ${user.name.split(' ')[0]}!`);
-      navigate('/');
+      const result = await register(form);
+      if (result.token) {
+        // New account created and logged in
+        showToast(`Welcome to NestHaven, ${result.name.split(' ')[0]}!`);
+        navigate('/');
+      } else {
+        // Email already registered — backend sent notification to the address
+        showToast('Check your email to complete registration.');
+      }
     } catch (err) {
       const msg = err.response?.data?.message || 'Registration failed';
       showToast(msg, 'error');
