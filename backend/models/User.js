@@ -31,10 +31,6 @@ const userSchema = new mongoose.Schema({
     type: String,
     default: '',
   },
-  savedListings: [{
-    type: mongoose.Schema.Types.ObjectId,
-    ref: 'Listing',
-  }],
 
   // Email verification
   emailVerified:             { type: Boolean, default: false },

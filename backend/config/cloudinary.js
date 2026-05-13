@@ -19,14 +19,21 @@ if (isCloudinaryConfigured) {
   console.log('⚠  Cloudinary not configured — images saved to backend/uploads/ (local only)');
 }
 
-// Always use memory storage so we control where files go in the controller
+// Explicit allowlist: SVG is an 'image/' MIME type but can contain embedded
+// JavaScript and must never be accepted. Only safe raster formats are allowed.
+const ALLOWED_MIME_TYPES = new Set(['image/jpeg', 'image/png', 'image/webp']);
+const ALLOWED_EXTENSIONS  = new Set(['.jpg', '.jpeg', '.png', '.webp']);
+
 const upload = multer({
   storage: multer.memoryStorage(),
-  limits: { fileSize: 10 * 1024 * 1024 },
+  limits:  { fileSize: 10 * 1024 * 1024 }, // 10 MB per file
   fileFilter: (_req, file, cb) => {
-    file.mimetype.startsWith('image/')
-      ? cb(null, true)
-      : cb(new Error('Only image files are allowed'), false);
+    const ext = path.extname(file.originalname).toLowerCase();
+    if (ALLOWED_MIME_TYPES.has(file.mimetype) && ALLOWED_EXTENSIONS.has(ext)) {
+      cb(null, true);
+    } else {
+      cb(new Error('Only JPEG, PNG, and WebP images are allowed'), false);
+    }
   },
 });
 
@@ -47,12 +54,15 @@ const uploadToCloudinary = (buffer) =>
     Readable.from(buffer).pipe(stream);
   });
 
-// Save a single buffer to local disk, returns the full URL
+// Save a single buffer to local disk, returns the full URL.
+// Re-validates extension even though multer already filtered — defense in depth.
 const saveLocally = (buffer, originalname) => {
+  const ext = path.extname(originalname).toLowerCase();
+  if (!ALLOWED_EXTENSIONS.has(ext)) throw new Error('Invalid file extension');
+
   const uploadDir = path.join(__dirname, '../uploads');
   if (!fs.existsSync(uploadDir)) fs.mkdirSync(uploadDir, { recursive: true });
 
-  const ext      = path.extname(originalname);
   const base     = path.basename(originalname, ext).replace(/\s+/g, '-').slice(0, 60);
   const filename = `${Date.now()}-${base}${ext}`;
 

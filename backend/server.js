@@ -14,6 +14,14 @@ dotenv.config();
 // ── Startup validation ──────────────────────────────────────────────────────
 if (!process.env.JWT_SECRET)  { console.error('FATAL: JWT_SECRET is not set'); process.exit(1); }
 if (!process.env.MONGO_URI)   { console.error('FATAL: MONGO_URI is not set');  process.exit(1); }
+if (process.env.NODE_ENV === 'production' && !process.env.CORS_ORIGIN) {
+  console.error('FATAL: CORS_ORIGIN is not set in production. Set it to your Vercel frontend URL.');
+  process.exit(1);
+}
+if (process.env.NODE_ENV === 'production' && !process.env.CLIENT_URL) {
+  console.error('FATAL: CLIENT_URL is not set in production. Set it to your Vercel frontend URL.');
+  process.exit(1);
+}
 
 // ── Sentry (must be initialised before any other require) ──────────────────
 if (process.env.SENTRY_DSN) {
@@ -82,8 +90,27 @@ app.use('/api/v1/favorites', favoriteRoutes);
 app.use('/api/v1/agents',    agentRoutes);
 app.use('/api/v1/admin',     adminRoutes);
 
-app.get('/',       (_req, res) => res.json({ message: 'NestHaven API v1 is running!' }));
-app.get('/health', (_req, res) => res.json({ status: 'ok', uptime: process.uptime(), timestamp: new Date().toISOString() }));
+app.get('/', (_req, res) => res.json({ message: 'NestHaven API v1 is running!' }));
+
+// Render uses this URL for health checks — must reflect real service state.
+// readyState 1 = connected; anything else means the DB is unavailable.
+app.get('/health', (_req, res) => {
+  const dbState = mongoose.connection.readyState; // 0=disconnected 1=connected 2=connecting 3=disconnecting
+  if (dbState !== 1) {
+    return res.status(503).json({
+      status:    'degraded',
+      db:        'disconnected',
+      uptime:    process.uptime(),
+      timestamp: new Date().toISOString(),
+    });
+  }
+  res.json({
+    status:    'ok',
+    db:        'connected',
+    uptime:    process.uptime(),
+    timestamp: new Date().toISOString(),
+  });
+});
 
 // ── Centralised error handler ────────────────────────────────────────────────
 // eslint-disable-next-line no-unused-vars

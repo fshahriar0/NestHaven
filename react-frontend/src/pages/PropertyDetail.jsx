@@ -65,7 +65,16 @@ export default function PropertyDetail() {
       setSent(true);
       showToast('Enquiry sent successfully!');
     } catch (err) {
-      showToast(err.response?.data?.message || 'Failed to send enquiry.', 'error');
+      const status = err.response?.status;
+      const msg    = err.response?.data?.message || 'Failed to send enquiry.';
+      // 409 = duplicate — the enquiry exists; treat as "already sent" so the
+      // form transitions to confirmation state instead of staying open.
+      if (status === 409) {
+        setSent(true);
+        showToast('You have already contacted this agent about this property.');
+      } else {
+        showToast(msg, 'error');
+      }
     } finally {
       setSending(false);
     }

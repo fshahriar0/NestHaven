@@ -12,17 +12,23 @@ const parseBody = (req) => {
 const VALID_TYPES          = ['sale', 'rent', 'new'];
 const VALID_PROPERTY_TYPES = ['apartment', 'house', 'villa', 'townhouse', 'cottage', 'studio', 'commercial'];
 
+// Values an owner is allowed to self-assign — admins can set any status via
+// the admin panel, but owners cannot mark listings 'sold' or 'rented' directly
+// to bypass the moderation workflow.
+const OWNER_ALLOWED_STATUSES = new Set(['active', 'inactive']);
+
 const validateListingBody = (body) => {
   const errors = [];
-  if (!body.title?.trim())                        errors.push({ field: 'title',        message: 'Title is required' });
-  if (body.title?.trim().length > 200)            errors.push({ field: 'title',        message: 'Title must be under 200 characters' });
-  if (!body.description?.trim())                  errors.push({ field: 'description',  message: 'Description is required' });
-  if (!body.price || Number(body.price) < 0.01)  errors.push({ field: 'price',        message: 'Price must be a positive number' });
-  if (!VALID_TYPES.includes(body.type))           errors.push({ field: 'type',         message: `Type must be one of: ${VALID_TYPES.join(', ')}` });
+  if (!body.title?.trim())                        errors.push({ field: 'title',       message: 'Title is required' });
+  if (body.title?.trim().length > 200)            errors.push({ field: 'title',       message: 'Title must be under 200 characters' });
+  if (!body.description?.trim())                  errors.push({ field: 'description', message: 'Description is required' });
+  if (body.description?.trim().length > 5000)     errors.push({ field: 'description', message: 'Description must be under 5000 characters' });
+  if (!body.price || Number(body.price) < 0.01)  errors.push({ field: 'price',       message: 'Price must be a positive number' });
+  if (!VALID_TYPES.includes(body.type))           errors.push({ field: 'type',        message: `Type must be one of: ${VALID_TYPES.join(', ')}` });
   if (!VALID_PROPERTY_TYPES.includes(body.propertyType))
                                                   errors.push({ field: 'propertyType', message: `Property type must be one of: ${VALID_PROPERTY_TYPES.join(', ')}` });
-  if (!body.location?.address?.trim())            errors.push({ field: 'address',      message: 'Address is required' });
-  if (!body.location?.city?.trim())               errors.push({ field: 'city',         message: 'City is required' });
+  if (!body.location?.address?.trim())            errors.push({ field: 'address',     message: 'Address is required' });
+  if (!body.location?.city?.trim())               errors.push({ field: 'city',        message: 'City is required' });
   return errors;
 };
 
@@ -182,16 +188,29 @@ const updateListing = async (req, res, next) => {
       ? await processImages(req.files)
       : [];
 
+    // Owners may only toggle between 'active' and 'inactive'.
+    // Admins may set any status (sold, rented, pending, etc.).
+    const isAdmin          = req.user.role === 'admin';
+    const requestedStatus  = body.status;
+    let   resolvedStatus   = listing.status;
+    if (requestedStatus) {
+      if (isAdmin || OWNER_ALLOWED_STATUSES.has(requestedStatus)) {
+        resolvedStatus = requestedStatus;
+      }
+      // Silently ignore invalid owner status attempts rather than erroring —
+      // the listing update still succeeds with the existing status preserved.
+    }
+
     const updates = {
       title:        body.title,
       description:  body.description,
       type:         body.type,
       propertyType: body.propertyType,
       price:        body.price !== undefined ? Number(body.price) : listing.price,
-      location:     body.location   || listing.location,
-      features:     body.features   || listing.features,
-      amenities:    body.amenities  || listing.amenities,
-      status:       body.status     || listing.status,
+      location:     body.location  || listing.location,
+      features:     body.features  || listing.features,
+      amenities:    body.amenities || listing.amenities,
+      status:       resolvedStatus,
       images:       [...existingImages, ...newImageUrls],
     };
 
