@@ -34,6 +34,9 @@ if (process.env.SENTRY_DSN) {
 
 const app = express();
 
+// Trust Render/Vercel reverse proxy so express-rate-limit reads the real client IP
+app.set('trust proxy', 1);
+
 // ── Security & logging middleware ───────────────────────────────────────────
 app.use(helmet());
 app.use(morgan(process.env.NODE_ENV === 'production' ? 'combined' : 'dev'));
