@@ -316,6 +316,53 @@ const logout = async (req, res, next) => {
   }
 };
 
+// ── Resend verification email ─────────────────────────────────────────────────
+const resendVerification = async (req, res, next) => {
+  try {
+    const user = await User.findById(req.user._id);
+    if (!user || user.deletedAt) return res.status(404).json({ message: 'User not found' });
+    if (user.emailVerified) return res.status(400).json({ message: 'Email already verified' });
+
+    // Cooldown: don't allow resend if a token was issued in the last 2 minutes
+    if (user.emailVerificationExpires) {
+      const issued = new Date(user.emailVerificationExpires) - 24 * 60 * 60 * 1000;
+      if (Date.now() - issued < 2 * 60 * 1000) {
+        return res.status(429).json({ message: 'Please wait 2 minutes before requesting another email.' });
+      }
+    }
+
+    const rawToken    = crypto.randomBytes(32).toString('hex');
+    const hashedToken = hashToken(rawToken);
+    user.emailVerificationToken   = hashedToken;
+    user.emailVerificationExpires = new Date(Date.now() + 24 * 60 * 60 * 1000);
+    await user.save();
+
+    const verifyUrl = `${process.env.CLIENT_URL || 'http://localhost:5173'}/verify-email/${rawToken}`;
+    try {
+      await sendEmail({
+        to:      user.email,
+        subject: 'Verify your NestHaven account',
+        html: `
+          <div style="font-family:sans-serif;max-width:560px;margin:0 auto;background:#0f0f0d;padding:40px;color:#f5f0e8">
+            <h2 style="color:#c9a96e;font-weight:300;margin-bottom:8px">Verify your email</h2>
+            <p style="color:#e8dece;margin-bottom:24px">Hi ${esc(user.name)}, here is your new verification link. It expires in 24 hours.</p>
+            <a href="${verifyUrl}" style="display:inline-block;background:#c9a96e;color:#0f0f0d;padding:12px 28px;text-decoration:none;font-weight:600;letter-spacing:1px">
+              VERIFY EMAIL
+            </a>
+            <p style="color:#888;font-size:12px;margin-top:24px">If you did not request this, ignore this email.</p>
+          </div>`,
+      });
+    } catch (emailErr) {
+      console.error('Resend verification email failed:', emailErr.message);
+      return res.status(500).json({ message: 'Failed to send verification email. Please try again later.' });
+    }
+
+    res.json({ message: 'Verification email sent. Check your inbox.' });
+  } catch (err) {
+    next(err);
+  }
+};
+
 // ── Reset password ────────────────────────────────────────────────────────────
 const resetPassword = async (req, res, next) => {
   try {
@@ -351,6 +398,7 @@ module.exports = {
   updateProfile,
   refreshAccessToken,
   verifyEmail,
+  resendVerification,
   forgotPassword,
   resetPassword,
 };

@@ -10,6 +10,7 @@ const {
   updateProfile,
   refreshAccessToken,
   verifyEmail,
+  resendVerification,
   forgotPassword,
   resetPassword,
 } = require('../controllers/authController');
@@ -56,6 +57,7 @@ router.get('/profile',                 protect,                                g
 router.put('/profile',                 protect, upload.single('avatar'),       updateProfile);
 router.post('/refresh',                                                         refreshAccessToken);
 router.get('/verify-email/:token',                                             verifyEmail);
+router.post('/resend-verification',    sensitiveAuthLimiter, protect,          resendVerification);
 router.post('/forgot-password',                                                forgotPassword);
 router.post('/reset-password/:token',  resetLimiter, resetPasswordValidation, resetPassword);
 

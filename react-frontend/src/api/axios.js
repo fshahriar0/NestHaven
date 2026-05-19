@@ -34,10 +34,13 @@ const processQueue = (error, token = null) => {
   refreshQueue = [];
 };
 
+// Only redirect to login if the user was previously authenticated.
+// Guest users browsing public pages must not be force-redirected.
 const clearAuth = () => {
+  const wasAuthenticated = !!_accessToken;
   _accessToken = null;
   delete api.defaults.headers.common.Authorization;
-  window.location.href = '/login';
+  if (wasAuthenticated) window.location.href = '/login';
 };
 
 api.interceptors.response.use(

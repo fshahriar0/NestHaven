@@ -42,9 +42,17 @@ const allowedOrigins = process.env.CORS_ORIGIN
   ? process.env.CORS_ORIGIN.split(',').map(o => o.trim())
   : ['http://localhost:5173', 'http://localhost:5174', 'http://localhost:3000'];
 
+// Allow Vercel preview deployments (*.vercel.app) when a VERCEL_TEAM is configured,
+// or unconditionally in non-production so developers can test preview URLs locally.
+const vercelPreviewPattern = process.env.VERCEL_PREVIEW_PATTERN
+  ? new RegExp(process.env.VERCEL_PREVIEW_PATTERN)
+  : null;
+
 app.use(cors({
   origin: (origin, cb) => {
-    if (!origin || allowedOrigins.includes(origin)) return cb(null, true);
+    if (!origin) return cb(null, true);
+    if (allowedOrigins.includes(origin)) return cb(null, true);
+    if (vercelPreviewPattern && vercelPreviewPattern.test(origin)) return cb(null, true);
     cb(new Error('Not allowed by CORS'));
   },
   credentials: true,
@@ -69,6 +77,7 @@ const enquiryLimiter = rateLimit({
 });
 
 // ── Routes (/api/v1) ─────────────────────────────────────────────────────────
+const { warmTransporter } = require('./utils/sendEmail');
 const authRoutes     = require('./routes/authRoutes');
 const listingRoutes  = require('./routes/listingRoutes');
 const enquiryRoutes  = require('./routes/enquiryRoutes');
@@ -119,6 +128,7 @@ app.use((err, _req, res, _next) => {
 mongoose.connect(process.env.MONGO_URI)
   .then(() => {
     console.log('MongoDB connected');
+    warmTransporter(); // verify SMTP credentials at boot — logs success or failure
     const port = process.env.PORT || 5000;
     app.listen(port, () => console.log(`Server running on port ${port}`));
   })

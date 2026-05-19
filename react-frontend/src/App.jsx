@@ -3,6 +3,7 @@ import { BrowserRouter as Router, Routes, Route } from 'react-router-dom';
 import { AuthProvider } from './context/AuthContext';
 import { ToastProvider } from './context/ToastContext';
 import Navbar from './components/Navbar';
+import VerificationBanner from './components/VerificationBanner';
 import ProtectedRoute from './components/ProtectedRoute';
 import ErrorBoundary from './components/ErrorBoundary';
 import LoadingSpinner from './components/LoadingSpinner';
@@ -34,6 +35,7 @@ export default function App() {
         <ToastProvider>
           <Router>
             <Navbar />
+            <VerificationBanner />
             <Suspense fallback={<LoadingSpinner />}>
               <Routes>
                 {/* Public */}

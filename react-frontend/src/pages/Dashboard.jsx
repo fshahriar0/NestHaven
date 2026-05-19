@@ -68,7 +68,7 @@ export default function Dashboard() {
         />
       )}
       <div className="pt-28 pb-10 px-8 md:px-14 border-b border-[rgba(201,169,110,0.12)]">
-        <p className="section-label">Agent Panel</p>
+        <p className="section-label">{user?.role === 'admin' ? 'Admin Panel' : user?.role === 'agent' ? 'Agent Panel' : 'My Dashboard'}</p>
         <div className="flex items-end justify-between gap-4 flex-wrap">
           <h1 className="section-title">Welcome,<br />{user?.name?.split(' ')[0]}</h1>
           <Link to="/dashboard/add" className="btn-gold">+ Add Property</Link>
@@ -76,7 +76,7 @@ export default function Dashboard() {
 
         {/* Stats */}
         <div className="grid grid-cols-3 gap-4 mt-8 max-w-lg">
-          {[['Active Listings', listings.length], ['Unread Enquiries', unread], ['Total Enquiries', enquiries.length]].map(([l, v]) => (
+          {[['Active Listings', listings.filter(l => l.status === 'active' && l.approvalStatus === 'approved').length], ['Unread Enquiries', unread], ['Total Enquiries', enquiries.length]].map(([l, v]) => (
             <div key={l} className="bg-[#141412] border border-[rgba(201,169,110,0.1)] px-5 py-4">
               <p className="font-serif text-2xl font-semibold text-gold">{v}</p>
               <p className="text-warm/45 text-[0.68rem] tracking-wide mt-1">{l}</p>
@@ -126,11 +126,17 @@ export default function Dashboard() {
                       <p className="font-serif text-lg text-gold shrink-0 hidden sm:block">
                         €{Number(p.price).toLocaleString('fi-FI')}
                       </p>
-                      <span className={`text-[0.62rem] font-bold tracking-widest uppercase px-2 py-1 shrink-0 ${
-                        p.status === 'active' ? 'bg-sage/20 text-sage' : 'bg-rust/20 text-rust'
-                      }`}>
-                        {p.status}
-                      </span>
+                      {p.approvalStatus === 'pending' && (
+                        <span className="text-[0.62rem] font-bold tracking-widest uppercase px-2 py-1 shrink-0 bg-yellow-900/30 text-yellow-400">Pending Review</span>
+                      )}
+                      {p.approvalStatus === 'rejected' && (
+                        <span className="text-[0.62rem] font-bold tracking-widest uppercase px-2 py-1 shrink-0 bg-rust/20 text-rust">Rejected</span>
+                      )}
+                      {p.approvalStatus === 'approved' && (
+                        <span className={`text-[0.62rem] font-bold tracking-widest uppercase px-2 py-1 shrink-0 ${
+                          p.status === 'active' ? 'bg-sage/20 text-sage' : 'bg-warm/10 text-warm/50'
+                        }`}>{p.status}</span>
+                      )}
                       <div className="flex gap-2 shrink-0">
                         <Link to={`/dashboard/edit/${pId}`}
                           className="text-[0.68rem] tracking-widest uppercase border border-[rgba(201,169,110,0.25)] px-3 py-1.5 text-warm hover:border-gold hover:text-gold transition-all">
