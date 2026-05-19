@@ -31,7 +31,16 @@ const resetPasswordValidation = [
   body('password').isLength({ min: 6 }).withMessage('Password must be at least 6 characters'),
 ];
 
-// 5 reset attempts per token per 15 minutes — brute-force protection
+// Brute-force protection for sensitive auth endpoints only
+const sensitiveAuthLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max:      30,
+  message:  { message: 'Too many requests from this IP. Please try again in 15 minutes.' },
+  standardHeaders: true,
+  legacyHeaders:   false,
+});
+
+// 5 reset attempts per token per 15 minutes
 const resetLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
   max:      5,
@@ -40,9 +49,9 @@ const resetLimiter = rateLimit({
   legacyHeaders:   false,
 });
 
-router.post('/register',               registerValidation,                     register);
-router.post('/login',                  loginValidation,                        login);
-router.post('/logout',                                                          logout);
+router.post('/register',               sensitiveAuthLimiter, registerValidation,                     register);
+router.post('/login',                  sensitiveAuthLimiter, loginValidation,                        login);
+router.post('/logout',                                                                                logout);
 router.get('/profile',                 protect,                                getProfile);
 router.put('/profile',                 protect, upload.single('avatar'),       updateProfile);
 router.post('/refresh',                                                         refreshAccessToken);

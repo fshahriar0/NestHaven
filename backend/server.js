@@ -59,13 +59,6 @@ app.use(express.urlencoded({ extended: true, limit: '100kb' }));
 app.use('/uploads', express.static(path.join(__dirname, 'uploads')));
 
 // ── Rate limiting ────────────────────────────────────────────────────────────
-const authLimiter = rateLimit({
-  windowMs: 60 * 60 * 1000,
-  max:      200,
-  message:  { message: 'Too many requests from this IP. Please try again in 15 minutes.' },
-  standardHeaders: true,
-  legacyHeaders:   false,
-});
 
 const enquiryLimiter = rateLimit({
   windowMs: 60 * 60 * 1000,
@@ -83,7 +76,7 @@ const favoriteRoutes = require('./routes/favoriteRoutes');
 const agentRoutes    = require('./routes/agentRoutes');
 const adminRoutes    = require('./routes/adminRoutes');
 
-app.use('/api/v1/auth',      authLimiter,    authRoutes);
+app.use('/api/v1/auth',      authRoutes);
 app.use('/api/v1/listings',  listingRoutes);
 app.use('/api/v1/enquiries', enquiryLimiter, enquiryRoutes);
 app.use('/api/v1/favorites', favoriteRoutes);
