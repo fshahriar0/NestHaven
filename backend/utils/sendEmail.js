@@ -13,7 +13,8 @@ const getTransporter = async () => {
       // port 465 uses implicit TLS; 587 uses STARTTLS
       secure: Number(process.env.SMTP_PORT) === 465,
       auth:   { user: process.env.SMTP_USER, pass: process.env.SMTP_PASS },
-      // No connection pool — Gmail rejects persistent connections from free servers
+      // Force IPv4 — Render free tier has no IPv6 routing
+      family: 4,
       tls: { rejectUnauthorized: true },
     });
 
