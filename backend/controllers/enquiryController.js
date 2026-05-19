@@ -1,6 +1,5 @@
 const Enquiry    = require('../models/Enquiry');
 const Listing    = require('../models/Listing');
-const User       = require('../models/User');
 const sendEmail  = require('../utils/sendEmail');
 const { validationResult } = require('express-validator');
 
@@ -20,10 +19,11 @@ const sendEnquiry = async (req, res, next) => {
 
     const { listingId, name, email, phone, message } = req.body;
 
-    const listing = await Listing.findOne({ _id: listingId, deletedAt: null, approvalStatus: 'approved' });
+    const listing = await Listing.findOne({ _id: listingId, deletedAt: null, approvalStatus: 'approved' })
+      .populate('owner', 'name email');
     if (!listing) return res.status(404).json({ message: 'Listing not found' });
 
-    if (listing.owner.toString() === req.user._id.toString()) {
+    if (listing.owner._id.toString() === req.user._id.toString()) {
       return res.status(400).json({ message: 'You cannot enquire about your own listing' });
     }
 
@@ -35,7 +35,7 @@ const sendEnquiry = async (req, res, next) => {
     const enquiry = await Enquiry.create({
       listing:  listingId,
       sender:   req.user._id,
-      receiver: listing.owner,
+      receiver: listing.owner._id,
       name,
       email,
       phone:    phone || '',
@@ -48,8 +48,8 @@ const sendEnquiry = async (req, res, next) => {
       { path: 'receiver', select: 'name email' },
     ]);
 
-    // Notify listing owner by email (fire-and-forget)
-    const owner = await User.findById(listing.owner).select('name email');
+    // Notify listing owner by email (fire-and-forget — owner already populated above)
+    const owner = listing.owner;
     if (owner) {
       const listingUrl = `${process.env.CLIENT_URL || 'http://localhost:5173'}/properties/${listing._id}`;
       sendEmail({

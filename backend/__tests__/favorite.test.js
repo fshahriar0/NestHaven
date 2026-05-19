@@ -66,7 +66,7 @@ beforeAll(async () => {
     .set('Authorization', `Bearer ${sellerToken}`)
     .set('Content-Type', 'application/json')
     .send({ data: JSON.stringify(LISTING_BODY) });
-  listingId = lRes.body._id;
+  listingId = lRes.body.listing._id;
   await Listing.findByIdAndUpdate(listingId, { approvalStatus: 'approved' });
 
   // Clean up any leftover favorites
@@ -81,7 +81,6 @@ afterAll(async () => {
   await Favorite.deleteMany({ listing: listingId });
   await User.deleteMany({ email: { $in: [SELLER_EMAIL, BUYER_EMAIL] } });
   await Listing.deleteMany({ title: /Vitest Favorite Listing/ });
-  await mongoose.disconnect();
 });
 
 // ── Toggle Favorite ───────────────────────────────────────────────────────────

@@ -65,7 +65,6 @@ afterAll(async () => {
   const Listing = (await import('../models/Listing.js')).default;
   await User.deleteMany({ email: { $in: [SELLER_EMAIL, BUYER_EMAIL] } });
   await Listing.deleteMany({ title: /Vitest Apartment Helsinki/ });
-  await mongoose.disconnect();
 });
 
 // ── Create ────────────────────────────────────────────────────────────────────
@@ -79,10 +78,10 @@ runIntegration('POST /api/v1/listings — create', () => {
       .send({ data: JSON.stringify(LISTING_BODY) });
 
     expect(res.status).toBe(201);
-    expect(res.body).toHaveProperty('_id');
-    expect(res.body.approvalStatus).toBe('pending');
-    expect(res.body.title).toBe(LISTING_BODY.title);
-    listingId = res.body._id;
+    expect(res.body.listing).toHaveProperty('_id');
+    expect(res.body.listing.approvalStatus).toBe('pending');
+    expect(res.body.listing.title).toBe(LISTING_BODY.title);
+    listingId = res.body.listing._id;
   });
 
   it('buyer cannot create a listing — returns 403', async () => {

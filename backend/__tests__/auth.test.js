@@ -28,18 +28,19 @@ app.use('/api/v1/listings', listingRoutes);
 let token;
 let cookie;
 
+const AUTH_TEST_EMAILS = ['vitest_buyer@test.fi', 'vitest_short@test.fi'];
+
 beforeAll(async () => {
   if (!MONGO_URI) return;
   await mongoose.connect(MONGO_URI);
   const User = (await import('../models/User.js')).default;
-  await User.deleteMany({ email: /vitest/ });
+  await User.deleteMany({ email: { $in: AUTH_TEST_EMAILS } });
 });
 
 afterAll(async () => {
   if (!MONGO_URI) return;
   const User = (await import('../models/User.js')).default;
-  await User.deleteMany({ email: /vitest/ });
-  await mongoose.disconnect();
+  await User.deleteMany({ email: { $in: AUTH_TEST_EMAILS } });
 });
 
 // ── Registration ─────────────────────────────────────────────────────────────

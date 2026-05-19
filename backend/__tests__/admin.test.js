@@ -24,11 +24,13 @@ app.use('/api/v1/admin',     adminRoutes);
 const ADMIN_EMAIL  = 'vitest_admin@test.fi';
 const SELLER_EMAIL = 'vitest_seller_adm@test.fi';
 const BUYER_EMAIL  = 'vitest_buyer_adm@test.fi';
+const AGENT_EMAIL  = 'vitest_agent_adm@test.fi';
 
 let adminToken;
 let sellerToken;
 let buyerToken;
 let sellerId;
+let agentId;
 let listingId;
 
 const LISTING_BODY = {
@@ -47,7 +49,7 @@ beforeAll(async () => {
 
   const User    = (await import('../models/User.js')).default;
   const Listing = (await import('../models/Listing.js')).default;
-  await User.deleteMany({ email: { $in: [ADMIN_EMAIL, SELLER_EMAIL, BUYER_EMAIL] } });
+  await User.deleteMany({ email: { $in: [ADMIN_EMAIL, SELLER_EMAIL, BUYER_EMAIL, AGENT_EMAIL] } });
   await Listing.deleteMany({ title: /Vitest Admin Test Listing/ });
 
   // Register seller
@@ -62,6 +64,12 @@ beforeAll(async () => {
     .post('/api/v1/auth/register')
     .send({ name: 'Admin Test Buyer', email: BUYER_EMAIL, password: 'Test1234', role: 'buyer' });
   buyerToken = bRes.body.token;
+
+  // Register agent (starts with agentVerificationStatus: 'pending')
+  const aRes = await request(app)
+    .post('/api/v1/auth/register')
+    .send({ name: 'Admin Test Agent', email: AGENT_EMAIL, password: 'Test1234', role: 'agent' });
+  agentId = aRes.body._id;
 
   // Create an admin account directly in DB (no public registration for admin)
   const admin = await User.create({
@@ -82,16 +90,15 @@ beforeAll(async () => {
     .set('Authorization', `Bearer ${sellerToken}`)
     .set('Content-Type', 'application/json')
     .send({ data: JSON.stringify(LISTING_BODY) });
-  listingId = lRes.body._id;
+  listingId = lRes.body.listing._id;
 });
 
 afterAll(async () => {
   if (!MONGO_URI) return;
   const User    = (await import('../models/User.js')).default;
   const Listing = (await import('../models/Listing.js')).default;
-  await User.deleteMany({ email: { $in: [ADMIN_EMAIL, SELLER_EMAIL, BUYER_EMAIL] } });
+  await User.deleteMany({ email: { $in: [ADMIN_EMAIL, SELLER_EMAIL, BUYER_EMAIL, AGENT_EMAIL] } });
   await Listing.deleteMany({ title: /Vitest Admin Test Listing/ });
-  await mongoose.disconnect();
 });
 
 // ── Access Control ────────────────────────────────────────────────────────────
@@ -127,7 +134,7 @@ runIntegration('PATCH /api/v1/admin/listings/:id/approve', () => {
       .patch(`/api/v1/admin/listings/${listingId}/approve`)
       .set('Authorization', `Bearer ${adminToken}`);
     expect(res.status).toBe(200);
-    expect(res.body.approvalStatus).toBe('approved');
+    expect(res.body.listing.approvalStatus).toBe('approved');
   });
 
   it('approved listing is now publicly visible', async () => {
@@ -144,7 +151,7 @@ runIntegration('PATCH /api/v1/admin/listings/:id/reject', () => {
       .set('Authorization', `Bearer ${adminToken}`)
       .send({ reason: 'Test rejection reason' });
     expect(res.status).toBe(200);
-    expect(res.body.approvalStatus).toBe('rejected');
+    expect(res.body.listing.approvalStatus).toBe('rejected');
   });
 
   it('rejected listing is not publicly visible', async () => {
@@ -157,26 +164,20 @@ runIntegration('PATCH /api/v1/admin/listings/:id/reject', () => {
 
 runIntegration('PATCH /api/v1/admin/users/:id/verify and /reject', () => {
   it('admin can approve an agent', async () => {
-    const User   = (await import('../models/User.js')).default;
-    const seller = await User.findOne({ email: SELLER_EMAIL });
-
     const res = await request(app)
-      .patch(`/api/v1/admin/users/${seller._id}/verify`)
+      .patch(`/api/v1/admin/users/${agentId}/verify`)
       .set('Authorization', `Bearer ${adminToken}`);
     expect(res.status).toBe(200);
-    expect(res.body.agentVerificationStatus).toBe('approved');
+    expect(res.body.user.agentVerificationStatus).toBe('approved');
   });
 
   it('admin can reject an agent', async () => {
-    const User   = (await import('../models/User.js')).default;
-    const seller = await User.findOne({ email: SELLER_EMAIL });
-
     const res = await request(app)
-      .patch(`/api/v1/admin/users/${seller._id}/reject`)
+      .patch(`/api/v1/admin/users/${agentId}/reject`)
       .set('Authorization', `Bearer ${adminToken}`)
       .send({ reason: 'Test rejection' });
     expect(res.status).toBe(200);
-    expect(res.body.agentVerificationStatus).toBe('rejected');
+    expect(res.body.user.agentVerificationStatus).toBe('rejected');
   });
 });
 

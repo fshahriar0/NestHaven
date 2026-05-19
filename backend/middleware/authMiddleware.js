@@ -20,7 +20,7 @@ const protect = async (req, res, next) => {
 
     req.user = user;
     next();
-  } catch {
+  } catch (err) {
     res.status(401).json({ message: 'Not authorized, token invalid or expired' });
   }
 };

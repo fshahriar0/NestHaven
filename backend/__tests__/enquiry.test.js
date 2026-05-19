@@ -86,7 +86,7 @@ beforeAll(async () => {
     .set('Authorization', `Bearer ${sellerToken}`)
     .set('Content-Type', 'application/json')
     .send({ data: JSON.stringify(LISTING_BODY) });
-  approvedListingId = lRes.body._id;
+  approvedListingId = lRes.body.listing._id;
   await Listing.findByIdAndUpdate(approvedListingId, { approvalStatus: 'approved' });
 });
 
@@ -98,7 +98,6 @@ afterAll(async () => {
   await User.deleteMany({ email: { $in: [SELLER_EMAIL, BUYER_EMAIL, BUYER2_EMAIL] } });
   await Listing.deleteMany({ title: /Vitest Enquiry Listing/ });
   await Enquiry.deleteMany({ email: 'buyer_enq@test.fi' });
-  await mongoose.disconnect();
 });
 
 // ── Send Enquiry ──────────────────────────────────────────────────────────────
