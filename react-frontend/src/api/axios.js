@@ -48,7 +48,11 @@ api.interceptors.response.use(
   async (err) => {
     const original = err.config;
 
-    if (err.response?.status === 401 && !original._retry) {
+    // Never try to refresh for auth endpoints — they handle their own 401s
+    const isAuthRoute = ['/auth/login', '/auth/refresh', '/auth/register', '/auth/logout']
+      .some(p => original.url?.includes(p));
+
+    if (err.response?.status === 401 && !original._retry && !isAuthRoute) {
       if (isRefreshing) {
         return new Promise((resolve, reject) => {
           refreshQueue.push({ resolve, reject });
