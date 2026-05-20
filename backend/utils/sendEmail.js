@@ -1,70 +1,50 @@
-const nodemailer = require('nodemailer');
+const { Resend } = require('resend');
 
-let _transporter = null;
-let _verified    = false;
+let _client = null;
 
-const getTransporter = async () => {
-  if (_transporter && _verified) return _transporter;
+const getClient = () => {
+  if (_client) return _client;
 
-  if (process.env.SMTP_HOST) {
-    _transporter = nodemailer.createTransport({
-      host:   process.env.SMTP_HOST,
-      port:   Number(process.env.SMTP_PORT) || 587,
-      // port 465 uses implicit TLS; 587 uses STARTTLS
-      secure: Number(process.env.SMTP_PORT) === 465,
-      auth:   { user: process.env.SMTP_USER, pass: process.env.SMTP_PASS },
-      // Force IPv4 — Render free tier has no IPv6 routing
-      family: 4,
-      tls: { rejectUnauthorized: true },
-    });
-
-    await _transporter.verify();
-    _verified = true;
-    console.log(`✓ SMTP transporter ready (${process.env.SMTP_HOST}:${process.env.SMTP_PORT})`);
-  } else if (process.env.NODE_ENV === 'production') {
-    throw new Error(
-      'FATAL: SMTP_HOST is not set. Set SMTP_HOST, SMTP_PORT, SMTP_USER, SMTP_PASS in Render env vars.'
-    );
-  } else {
-    const testAccount = await nodemailer.createTestAccount();
-    _transporter = nodemailer.createTransport({
-      host:   'smtp.ethereal.email',
-      port:   587,
-      secure: false,
-      auth:   { user: testAccount.user, pass: testAccount.pass },
-    });
-    _verified = true;
-    console.log('⚠  SMTP not configured — using Ethereal dev capture');
-    console.log(`   Ethereal user: ${testAccount.user}`);
+  if (!process.env.RESEND_API_KEY) {
+    if (process.env.NODE_ENV === 'production') {
+      throw new Error('FATAL: RESEND_API_KEY is not set.');
+    }
+    // Dev fallback: log to console instead of sending
+    console.warn('⚠  RESEND_API_KEY not set — emails will be logged only');
+    return null;
   }
 
-  return _transporter;
+  _client = new Resend(process.env.RESEND_API_KEY);
+  return _client;
 };
 
 const sendEmail = async ({ to, subject, html }) => {
-  const transporter = await getTransporter();
+  const client = getClient();
 
-  const info = await transporter.sendMail({
-    from: `"NestHaven" <${process.env.FROM_EMAIL || 'no-reply@nesthaven.fi'}>`,
-    to,
-    subject,
-    html,
-  });
-
-  console.log(`✉  Email sent to ${to} | subject: "${subject}" | msgId: ${info.messageId}`);
-
-  if (!process.env.SMTP_HOST) {
-    console.log(`   📧 Preview URL: ${nodemailer.getTestMessageUrl(info)}`);
+  if (!client) {
+    console.log(`[DEV] Email not sent — would have gone to: ${to} | subject: "${subject}"`);
+    return;
   }
+
+  const from = process.env.FROM_EMAIL || 'onboarding@resend.dev';
+  const { data, error } = await client.emails.send({ from, to, subject, html });
+
+  if (error) throw new Error(error.message);
+
+  console.log(`✉  Email sent to ${to} | subject: "${subject}" | id: ${data.id}`);
 };
 
-// Pre-warm the transporter at startup so SMTP failures surface immediately
-// in the boot logs rather than silently on the first user action.
-const warmTransporter = () =>
-  getTransporter().catch((err) => {
-    console.error('✗ SMTP warmup failed:', err.message);
+const warmTransporter = () => {
+  try {
+    getClient();
+    if (process.env.RESEND_API_KEY) {
+      console.log('✓ Resend email client ready');
+    }
+  } catch (err) {
+    console.error('✗ Resend setup failed:', err.message);
     if (process.env.NODE_ENV === 'production') process.exit(1);
-  });
+  }
+};
 
 module.exports = sendEmail;
 module.exports.warmTransporter = warmTransporter;
