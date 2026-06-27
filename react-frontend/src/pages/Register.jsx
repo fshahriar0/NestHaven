@@ -62,40 +62,41 @@ export default function Register() {
 
           <form onSubmit={handleSubmit} noValidate className="space-y-5">
             <div>
-              <label className="form-label">Full Name</label>
-              <input type="text" value={form.name} onChange={(e) => setForm({...form, name: e.target.value})}
-                placeholder="Your full name" className="input-field" />
-              {errors.name && <p className="text-rust text-xs mt-1">{errors.name}</p>}
+              <label htmlFor="reg-name" className="form-label">Full Name</label>
+              <input id="reg-name" type="text" value={form.name} onChange={(e) => setForm({...form, name: e.target.value})}
+                placeholder="Your full name" className="input-field" autoComplete="name" />
+              {errors.name && <p className="text-rust text-xs mt-1" role="alert">{errors.name}</p>}
             </div>
 
             <div>
-              <label className="form-label">Email Address</label>
-              <input type="email" value={form.email} onChange={(e) => setForm({...form, email: e.target.value})}
-                placeholder="you@example.com" className="input-field" />
-              {errors.email && <p className="text-rust text-xs mt-1">{errors.email}</p>}
+              <label htmlFor="reg-email" className="form-label">Email Address</label>
+              <input id="reg-email" type="email" value={form.email} onChange={(e) => setForm({...form, email: e.target.value})}
+                placeholder="you@example.com" className="input-field" autoComplete="email" />
+              {errors.email && <p className="text-rust text-xs mt-1" role="alert">{errors.email}</p>}
             </div>
 
             <div>
-              <label className="form-label">Password</label>
-              <input type="password" value={form.password} onChange={(e) => setForm({...form, password: e.target.value})}
-                placeholder="Minimum 6 characters" className="input-field" />
-              {errors.password && <p className="text-rust text-xs mt-1">{errors.password}</p>}
+              <label htmlFor="reg-password" className="form-label">Password</label>
+              <input id="reg-password" type="password" value={form.password} onChange={(e) => setForm({...form, password: e.target.value})}
+                placeholder="Minimum 6 characters" className="input-field" autoComplete="new-password" />
+              {errors.password && <p className="text-rust text-xs mt-1" role="alert">{errors.password}</p>}
             </div>
 
             <div>
-              <label className="form-label">Phone (optional)</label>
-              <input type="tel" value={form.phone} onChange={(e) => setForm({...form, phone: e.target.value})}
-                placeholder="+358 …" className="input-field" />
+              <label htmlFor="reg-phone" className="form-label">Phone (optional)</label>
+              <input id="reg-phone" type="tel" value={form.phone} onChange={(e) => setForm({...form, phone: e.target.value})}
+                placeholder="+358 …" className="input-field" autoComplete="tel" />
             </div>
 
             <div>
-              <label className="form-label">I am a</label>
-              <div className="grid grid-cols-3 gap-2 mt-2">
+              <p className="form-label" id="reg-role-label">I am a</p>
+              <div className="grid grid-cols-3 gap-2 mt-2" role="group" aria-labelledby="reg-role-label">
                 {ROLES.map((r) => (
                   <button
                     key={r.value}
                     type="button"
                     onClick={() => setForm({...form, role: r.value})}
+                    aria-pressed={form.role === r.value}
                     className={`border py-3 px-3 text-left transition-all ${
                       form.role === r.value
                         ? 'border-ink bg-ink text-cream'

@@ -60,20 +60,22 @@ export default function Login() {
 
           <form onSubmit={handleSubmit} noValidate className="space-y-5">
             <div>
-              <label className="form-label">Email Address</label>
+              <label htmlFor="login-email" className="form-label">Email Address</label>
               <input
+                id="login-email"
                 type="email"
                 value={form.email}
                 onChange={(e) => setForm({...form, email: e.target.value})}
                 placeholder="you@example.com"
                 className="input-field"
+                autoComplete="email"
               />
-              {errors.email && <p className="text-rust text-xs mt-1">{errors.email}</p>}
+              {errors.email && <p className="text-rust text-xs mt-1" role="alert">{errors.email}</p>}
             </div>
 
             <div>
               <div className="flex items-center justify-between mb-1">
-                <label className="form-label mb-0">Password</label>
+                <label htmlFor="login-password" className="form-label mb-0">Password</label>
                 <Link
                   to="/forgot-password"
                   className="text-[0.72rem] text-[rgba(15,15,13,0.45)] hover:text-ink transition-colors"
@@ -82,11 +84,13 @@ export default function Login() {
                 </Link>
               </div>
               <input
+                id="login-password"
                 type="password"
                 value={form.password}
                 onChange={(e) => setForm({...form, password: e.target.value})}
                 placeholder="Your password"
                 className="input-field"
+                autoComplete="current-password"
               />
               {errors.password && <p className="text-rust text-xs mt-1">{errors.password}</p>}
             </div>
