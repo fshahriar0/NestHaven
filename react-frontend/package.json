@@ -12,8 +12,7 @@
   },
   "dependencies": {
     "@react-spring/web": "^10.1.2",
-    "@react-three/drei": "^10.7.7",
-    "@react-three/fiber": "^9.6.1",
+    "@react-three/fiber": "^8.17.10",
     "@sentry/react": "^10.52.0",
     "axios": "^1.7.2",
     "framer-motion": "^12.42.2",
@@ -25,7 +24,7 @@
     "react-intersection-observer": "^10.0.3",
     "react-parallax-tilt": "^1.7.333",
     "react-router-dom": "^6.23.1",
-    "three": "^0.185.1"
+    "three": "^0.168.0"
   },
   "devDependencies": {
     "@testing-library/jest-dom": "^6.9.1",
