@@ -172,6 +172,6 @@ Use `backend/render.yaml`. Add all env vars from `.env.example`. Set `CORS_ORIGI
 ## Thesis
 
 **Author:** Farhan Shahriar  
-**Institution:** Haaga-Helia University of Applied Sciences  
+**Institution:** Vaasa University of Applied Sciences  
 **Topic:** Web-Based Real Estate Marketplace — Design and Implementation  
 **Year:** 2026
