@@ -2,6 +2,7 @@ import { useState, useRef, useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Link } from 'react-router-dom';
 import { aiSearch, buildAssistantReply } from '../api/aiSearch';
+import useAISearchAvailable from '../hooks/useAISearchAvailable';
 
 // Each quick prompt runs a real AI search against current listings
 const QUICK_QS = [
@@ -105,6 +106,7 @@ let _id = 10;
 const uid = () => ++_id;
 
 export default function AIAssistant() {
+  const available = useAISearchAvailable();
   const [open, setOpen] = useState(false);
   const [msgs, setMsgs] = useState([{
     id: 0,
@@ -158,6 +160,10 @@ export default function AIAssistant() {
   };
 
   const showQuicks = msgs.length <= 2;
+
+  // The assistant only searches listings with Claude, so hide it entirely
+  // when the backend has no API key configured.
+  if (!available) return null;
 
   return (
     <>
