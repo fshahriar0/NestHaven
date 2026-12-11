@@ -52,7 +52,8 @@ Thesis_Project/
 ## Features
 
 ### Buyers
-- Browse with filters (type, city, price, bedrooms)
+- **AI search:** describe a home in plain language and Claude turns it into filters (see below)
+- Browse with filters (type, city, price, bedrooms, amenities)
 - Property detail with image gallery and view counter
 - Save favourites, send enquiries
 - Review and rate agents (1–5 stars)
@@ -118,6 +119,31 @@ cd backend        && npm test      # integration tests (needs local MongoDB)
 
 ---
 
+## AI Search (Claude)
+
+Buyers can type a request such as *"2-bedroom flat in Vaasa under €900 a month with a balcony"* instead of setting filters by hand.
+
+**How it works**
+
+```
+React search box ──POST /api/v1/listings/ai-search──▶ Express
+                                                       │ 1. validate input (≤300 chars, rate limited 20 / 15 min per IP)
+                                                       │ 2. Claude API call with a forced tool: set_listing_filters
+                                                       │ 3. whitelist-validate Claude's output (sanitizeFilters)
+                                                       │ 4. same MongoDB query as the regular filter search
+React ◀── { filters, content, totalElements, … } ──────┘
+```
+
+- **Claude never touches the database.** It can only fill in a fixed JSON schema (type, property type, city, price range, bedrooms, amenities, sort). `tool_choice` forces that tool, so the model cannot reply with free text.
+- **Every value is re-validated** in `backend/utils/aiSearch.js` against allowed lists before it reaches MongoDB: unknown enums are dropped, city names must be plain letters, prices and bedroom counts are range-checked, and a reversed price range is swapped.
+- **Shared query path.** `buildListingFilter()` is used by both the regular search and AI search, so moderation rules (only approved, active, non-deleted listings) can't be bypassed.
+- **Graceful degradation.** Without `ANTHROPIC_API_KEY` the endpoint returns 503; Claude API errors return 502; the regular filters keep working either way.
+- **Transparent UI.** The page shows how the request was understood as filter chips (e.g. *For rent · Vaasa · Up to €900 · 2+ bedrooms · Balcony*), and the user can adjust them in the sidebar.
+
+**Tests:** `backend/__tests__/aiSearch.test.js` (validation, prompt/tool setup with a fake client, error handling, and an end-to-end query against MongoDB) and `react-frontend/src/__tests__/aiSearch.test.js` (filter mapping and chip labels).
+
+---
+
 ## Environment Variables
 
 ### `backend/.env`
@@ -136,6 +162,8 @@ cd backend        && npm test      # integration tests (needs local MongoDB)
 | `SMTP_USER` | No | Gmail address |
 | `SMTP_PASS` | No | Gmail App Password |
 | `FROM_EMAIL` | No | Sender display name + address |
+| `ANTHROPIC_API_KEY` | No | Enables AI search. Without it, `/listings/ai-search` returns 503 |
+| `AI_SEARCH_MODEL` | No | Claude model for AI search (default `claude-haiku-5-5`) |
 
 ### `react-frontend/.env`
 
@@ -150,7 +178,7 @@ cd backend        && npm test      # integration tests (needs local MongoDB)
 All routes prefixed `/api/v1`. See controller files for full parameter details.
 
 **Auth:** register, login, logout, refresh (cookie), profile (GET/PUT), verify-email, forgot/reset-password  
-**Listings:** CRUD + `/my` + public paginated list with filters  
+**Listings:** CRUD + `/my` + public paginated list with filters (incl. `amenities=sauna,balcony`) + `POST /ai-search` (natural-language search)  
 **Agents:** list, profile, listings, reviews (GET/POST)  
 **Enquiries:** send, received, sent, mark-read, delete  
 **Favourites:** toggle, list  

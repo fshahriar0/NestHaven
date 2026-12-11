@@ -1,42 +1,16 @@
 import { useState, useRef, useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Link } from 'react-router-dom';
+import { aiSearch, buildAssistantReply } from '../api/aiSearch';
 
+// Each quick prompt runs a real AI search against current listings
 const QUICK_QS = [
-  { id: 1, label: '2BR under €300k' },
-  { id: 2, label: 'Good family areas?' },
-  { id: 3, label: 'Properties with sauna' },
-  { id: 4, label: 'Helsinki prices?' },
-  { id: 5, label: 'Villas with garden' },
+  { id: 1, label: '2BR for sale under €300k' },
+  { id: 2, label: 'Homes with a sauna' },
+  { id: 3, label: 'Villas with a garden' },
+  { id: 4, label: 'Rentals in Helsinki under €1,500' },
+  { id: 5, label: 'Pet-friendly flats for rent' },
 ];
-
-const AI_RESPONSES = {
-  1: {
-    text: 'I found 3 properties matching your criteria in Helsinki and Tampere. The best match is a bright 2-bedroom in Kamppi at €285,000 with a balcony and sauna. Shall I take you there?',
-    action: { label: 'View Listings', to: '/properties?type=sale&maxPrice=300000' },
-  },
-  2: {
-    text: 'Based on our data, top family-friendly areas are Lauttasaari (excellent schools, parks), Espoo Westend (spacious homes, nature), and Turku suburbs (affordable, quiet). Shall I search?',
-    action: { label: 'Browse Family Homes', to: '/properties?propertyType=house' },
-  },
-  3: {
-    text: 'Finland has 3.3 million saunas for 5.5 million people! I found 14 properties with private saunas — top picks include the Lakeside Villa in Espoo (€1.85M) and the Panoramic Penthouse in Töölö (€1.25M).',
-    action: { label: 'See Sauna Properties', to: '/properties' },
-  },
-  4: {
-    text: 'Based on current NestHaven listings, the average property price in Helsinki is €487,000 for sale and €1,680/month for rent. Eira and Töölö are priciest; Kallio offers the best value.',
-    action: { label: 'Browse Helsinki', to: '/properties?city=Helsinki' },
-  },
-  5: {
-    text: 'Great taste! I found beautiful villas with gardens — the Lakeside Villa in Espoo (€1.85M, 320m²) and the Elegant Family Home in Lauttasaari (€875,000, 245m²) stand out.',
-    action: { label: 'View Villas', to: '/properties?propertyType=villa' },
-  },
-};
-
-const FALLBACK = {
-  text: "I can help you find the perfect property in Finland. Try asking about locations, budgets, property types, or amenities like sauna or garden!",
-  action: { label: 'Explore Listings', to: '/properties' },
-};
 
 // Animated typing dots
 function TypingDots() {
@@ -74,14 +48,15 @@ function TypewriterText({ text, active }) {
 }
 
 function Message({ msg }) {
-  const [typing, setTyping] = useState(msg.fresh && msg.role === 'ai');
+  const typing = msg.role === 'ai' && msg.pending;
   const [done, setDone] = useState(!msg.fresh);
 
+  // Reveal the action button once the typewriter has had time to finish
   useEffect(() => {
-    if (!msg.fresh || msg.role !== 'ai') return;
-    const t = setTimeout(() => { setTyping(false); setDone(true); }, 1100);
+    if (!msg.fresh || msg.pending || msg.role !== 'ai') return;
+    const t = setTimeout(() => setDone(true), Math.min(2500, (msg.text?.length || 0) * 18 + 200));
     return () => clearTimeout(t);
-  }, [msg.fresh, msg.role]);
+  }, [msg.fresh, msg.pending, msg.role, msg.text]);
 
   if (msg.role === 'user') {
     return (
@@ -134,7 +109,7 @@ export default function AIAssistant() {
   const [msgs, setMsgs] = useState([{
     id: 0,
     role: 'ai',
-    text: "Hello! I'm NestHaven AI. I can help you find the perfect property in Finland. What are you looking for?",
+    text: "Hello! I'm NestHaven AI. Describe the home you want — city, budget, bedrooms, sauna, balcony — and I'll search the current listings for you.",
     fresh: false,
   }]);
   const [input, setInput] = useState('');
@@ -144,21 +119,41 @@ export default function AIAssistant() {
     if (open) setTimeout(() => bottomRef.current?.scrollIntoView({ behavior: 'smooth' }), 50);
   }, [msgs, open]);
 
-  const reply = (text, qid) => {
-    const resp = qid ? (AI_RESPONSES[qid] || FALLBACK) : FALLBACK;
-    const userMsg = { id: uid(), role: 'user', text, fresh: false };
-    const aiMsg   = { id: uid(), role: 'ai', text: resp.text, action: resp.action, fresh: true };
-    setMsgs(prev => [...prev, userMsg]);
-    setTimeout(() => setMsgs(prev => [...prev, aiMsg]), 200);
+  const [loading, setLoading] = useState(false);
+
+  const reply = async (text) => {
+    const q = text.trim();
+    if (!q || loading) return;
+    const pendingId = uid();
+    setLoading(true);
+    setMsgs(prev => [
+      ...prev,
+      { id: uid(), role: 'user', text: q, fresh: false },
+      { id: pendingId, role: 'ai', pending: true, fresh: true },
+    ]);
+
+    let aiMsg;
+    try {
+      const result = await aiSearch(q);
+      aiMsg = { ...buildAssistantReply(result), fresh: true };
+    } catch (err) {
+      aiMsg = {
+        text: err.response?.data?.message || 'Sorry, the AI search is unavailable right now. You can still use the filters.',
+        action: { label: 'Open filters', to: '/properties' },
+        fresh: true,
+      };
+    } finally {
+      setLoading(false);
+    }
+    setMsgs(prev => prev.map(m => (m.id === pendingId ? { id: pendingId, role: 'ai', ...aiMsg } : m)));
   };
 
-  const handleQuick = (q) => reply(q.label, q.id);
+  const handleQuick = (q) => reply(q.label);
 
   const handleSend = () => {
     const t = input.trim();
-    if (!t) return;
-    const match = QUICK_QS.find(q => t.toLowerCase().includes(q.id.toString()));
-    reply(t, match?.id || null);
+    if (!t || loading) return;
+    reply(t);
     setInput('');
   };
 
@@ -250,7 +245,7 @@ export default function AIAssistant() {
                 <span className="font-serif text-cream text-sm tracking-wide">NestHaven AI</span>
                 <span className="ml-auto text-[0.58rem] text-gold/50 tracking-[0.15em] uppercase">✦ Live</span>
               </div>
-              <p className="text-warm/30 text-[0.6rem] tracking-wider mt-0.5">Finland's smartest property assistant</p>
+              <p className="text-warm/30 text-[0.6rem] tracking-wider mt-0.5">Searches live NestHaven listings with Claude</p>
             </div>
 
             {/* Messages */}
@@ -259,7 +254,7 @@ export default function AIAssistant() {
               <div ref={bottomRef} />
             </div>
 
-            {/* Quick questions */}
+            {/* Try a search */}
             <AnimatePresence>
               {showQuicks && (
                 <motion.div
@@ -268,7 +263,7 @@ export default function AIAssistant() {
                   animate={{ opacity: 1, height: 'auto' }}
                   exit={{ opacity: 0, height: 0 }}
                 >
-                  <p className="text-[0.58rem] tracking-[0.2em] uppercase text-warm/25 mb-2">Quick questions</p>
+                  <p className="text-[0.58rem] tracking-[0.2em] uppercase text-warm/25 mb-2">Try a search</p>
                   <div className="flex flex-wrap gap-1.5">
                     {QUICK_QS.map(q => (
                       <button
@@ -292,12 +287,14 @@ export default function AIAssistant() {
                   value={input}
                   onChange={e => setInput(e.target.value)}
                   onKeyDown={e => e.key === 'Enter' && handleSend()}
-                  placeholder="Ask about any property…"
+                  placeholder="e.g. 3-bedroom house in Espoo with a garden"
+                  maxLength={300}
                   className="flex-1 bg-[rgba(255,255,255,0.03)] border border-[rgba(201,169,110,0.12)] text-cream text-[0.72rem] px-3 py-2 outline-none focus:border-gold transition-colors placeholder:text-warm/20"
                 />
                 <button
                   onClick={handleSend}
-                  className="bg-gold text-ink px-3 py-2 hover:bg-[#e8c97a] transition-colors text-sm font-semibold"
+                  disabled={loading}
+                  className="bg-gold text-ink px-3 py-2 hover:bg-[#e8c97a] transition-colors text-sm font-semibold disabled:opacity-50"
                   aria-label="Send message"
                 >
                   →

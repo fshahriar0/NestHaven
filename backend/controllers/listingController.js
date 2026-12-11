@@ -1,5 +1,8 @@
 const Listing = require('../models/Listing');
 const { processImages } = require('../config/cloudinary');
+const aiSearch = require('../utils/aiSearch');
+
+const { VALID_AMENITIES } = aiSearch;
 
 // Accepts JSON body OR multipart FormData where non-file fields are in req.body.data
 const parseBody = (req) => {
@@ -76,60 +79,116 @@ const createListing = async (req, res, next) => {
   }
 };
 
+const SORT_MAP = {
+  newest:     { createdAt: -1 },
+  price_asc:  { price:  1 },
+  price_desc: { price: -1 },
+};
+
+// Builds the MongoDB filter for public listing search. Shared by the regular
+// filter search and the AI search, so both apply exactly the same rules.
+const buildListingFilter = ({ type, propertyType, city, minPrice, maxPrice, bedrooms, amenities } = {}) => {
+  // Only show approved listings publicly
+  const filter = { status: 'active', deletedAt: null, approvalStatus: 'approved' };
+
+  if (VALID_TYPES.includes(type))                  filter.type         = type;
+  if (VALID_PROPERTY_TYPES.includes(propertyType)) filter.propertyType = propertyType;
+  if (city && typeof city === 'string') {
+    const safeCity = city.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    filter['location.city'] = { $regex: safeCity, $options: 'i' };
+  }
+  if (bedrooms && Number.isFinite(Number(bedrooms))) {
+    filter['features.bedrooms'] = { $gte: Number(bedrooms) };
+  }
+  const min = Number(minPrice);
+  const max = Number(maxPrice);
+  if ((minPrice && Number.isFinite(min)) || (maxPrice && Number.isFinite(max))) {
+    filter.price = {};
+    if (minPrice && Number.isFinite(min)) filter.price.$gte = min;
+    if (maxPrice && Number.isFinite(max)) filter.price.$lte = max;
+  }
+
+  // Accepts "sauna,balcony" (query string) or ['sauna', 'balcony']
+  const amenityList = Array.isArray(amenities)
+    ? amenities
+    : typeof amenities === 'string' ? amenities.split(',') : [];
+  amenityList
+    .map((a) => String(a).trim())
+    .filter((a) => VALID_AMENITIES.includes(a))
+    .forEach((a) => { filter[`amenities.${a}`] = true; });
+
+  return filter;
+};
+
+const findListingsPage = async (filter, { sort = 'newest', page = 0, limit = 12 } = {}) => {
+  const sortOrder = SORT_MAP[sort] || SORT_MAP.newest;
+  const pageNum   = Math.max(0, parseInt(page,  10) || 0);
+  const limitNum  = Math.min(50, Math.max(1, parseInt(limit, 10) || 12));
+  const skip      = pageNum * limitNum;
+
+  const [content, totalElements] = await Promise.all([
+    Listing.find(filter)
+      .populate('owner', 'name email phone avatar')
+      .sort(sortOrder)
+      .skip(skip)
+      .limit(limitNum),
+    Listing.countDocuments(filter),
+  ]);
+
+  return {
+    content,
+    totalElements,
+    totalPages: Math.ceil(totalElements / limitNum),
+    page:       pageNum,
+  };
+};
+
 // @route   GET /api/v1/listings
 // @access  Public
 const getAllListings = async (req, res, next) => {
   try {
-    const {
-      type, propertyType, city,
-      minPrice, maxPrice, bedrooms,
-      sort  = 'newest',
-      page  = 0,
-      limit = 12,
-    } = req.query;
+    const { sort = 'newest', page = 0, limit = 12 } = req.query;
+    const filter = buildListingFilter(req.query);
+    res.json(await findListingsPage(filter, { sort, page, limit }));
+  } catch (err) {
+    next(err);
+  }
+};
 
-    // Only show approved listings publicly
-    const filter = { status: 'active', deletedAt: null, approvalStatus: 'approved' };
-
-    if (type)         filter.type                = type;
-    if (propertyType) filter.propertyType         = propertyType;
-    if (city) {
-      const safeCity = city.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-      filter['location.city'] = { $regex: safeCity, $options: 'i' };
+// @route   POST /api/v1/listings/ai-search
+// @body    { query: "2-bedroom flat in Vaasa under 900 with a balcony", page?, limit? }
+// @access  Public (rate limited)
+// Claude turns the text into filters; the filters are validated and then run
+// through the same query as the regular search.
+const aiSearchListings = async (req, res, next) => {
+  try {
+    const query = typeof req.body?.query === 'string' ? req.body.query.trim() : '';
+    if (!query) {
+      return res.status(400).json({ message: 'Please describe what you are looking for.' });
     }
-    if (bedrooms)     filter['features.bedrooms'] = { $gte: Number(bedrooms) };
-    if (minPrice || maxPrice) {
-      filter.price = {};
-      if (minPrice) filter.price.$gte = Number(minPrice);
-      if (maxPrice) filter.price.$lte = Number(maxPrice);
+    if (query.length > aiSearch.MAX_QUERY_LENGTH) {
+      return res.status(400).json({
+        message: `Search text must be under ${aiSearch.MAX_QUERY_LENGTH} characters.`,
+      });
+    }
+    if (!aiSearch.isAvailable()) {
+      return res.status(503).json({ message: 'AI search is not available right now. Please use the filters.' });
     }
 
-    const sortMap = {
-      newest:     { createdAt: -1 },
-      price_asc:  { price:  1 },
-      price_desc: { price: -1 },
-    };
-    const sortOrder = sortMap[sort] || sortMap.newest;
+    let filters;
+    try {
+      filters = await aiSearch.parseSearchQuery(query);
+    } catch (err) {
+      console.error('AI search failed:', err.message);
+      return res.status(502).json({ message: 'AI search is temporarily unavailable. Please use the filters.' });
+    }
 
-    const pageNum  = Math.max(0, parseInt(page,  10));
-    const limitNum = Math.min(50, Math.max(1, parseInt(limit, 10)));
-    const skip     = pageNum * limitNum;
-
-    const [content, totalElements] = await Promise.all([
-      Listing.find(filter)
-        .populate('owner', 'name email phone avatar')
-        .sort(sortOrder)
-        .skip(skip)
-        .limit(limitNum),
-      Listing.countDocuments(filter),
-    ]);
-
-    res.json({
-      content,
-      totalElements,
-      totalPages: Math.ceil(totalElements / limitNum),
-      page:       pageNum,
+    const { page = 0, limit = 12 } = req.body;
+    const results = await findListingsPage(buildListingFilter(filters), {
+      sort: filters.sort, page, limit,
     });
+
+    res.json({ query, filters, ...results });
   } catch (err) {
     next(err);
   }
@@ -268,4 +327,7 @@ const getMyListings = async (req, res, next) => {
   }
 };
 
-module.exports = { createListing, getAllListings, getListingById, updateListing, deleteListing, getMyListings };
+module.exports = {
+  createListing, getAllListings, getListingById, updateListing, deleteListing, getMyListings,
+  aiSearchListings, buildListingFilter,
+};
