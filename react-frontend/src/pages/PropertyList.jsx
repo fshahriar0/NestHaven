@@ -7,10 +7,12 @@ import PropertyCardSkeleton from '../components/PropertyCardSkeleton';
 import FilterSidebar from '../components/FilterSidebar';
 import Pagination from '../components/Pagination';
 import Footer from '../components/Footer';
+import AISearchBar from '../components/AISearchBar';
+import { toFilterState } from '../api/aiSearch';
 
 const EMPTY_FILTERS = {
   type: '', propertyType: '', city: '',
-  minPrice: '', maxPrice: '', bedrooms: '', sort: 'newest',
+  minPrice: '', maxPrice: '', bedrooms: '', amenities: [], sort: 'newest',
 };
 
 export default function PropertyList() {
@@ -38,6 +40,7 @@ export default function PropertyList() {
       if (f.minPrice)     params.set('minPrice',     f.minPrice);
       if (f.maxPrice)     params.set('maxPrice',     f.maxPrice);
       if (f.bedrooms)     params.set('bedrooms',     f.bedrooms);
+      if (f.amenities?.length) params.set('amenities', f.amenities.join(','));
       params.set('sort',  f.sort);
       params.set('page',  p);
       params.set('limit', 12);
@@ -59,6 +62,7 @@ export default function PropertyList() {
 
   const handleFilterChange = (f) => { setFilters(f); setPage(0); };
   const handleReset = () => { setFilters(EMPTY_FILTERS); setPage(0); };
+  const handleAIFilters = (aiFilters) => { setFilters(toFilterState(aiFilters, EMPTY_FILTERS)); setPage(0); };
 
   const pageTitle = () => {
     if (filters.type === 'sale') return 'Properties for Sale';
@@ -81,6 +85,8 @@ export default function PropertyList() {
       </div>
 
       <div className="max-w-screen-2xl mx-auto px-8 md:px-14 py-10">
+        <AISearchBar onApply={handleAIFilters} onClear={handleReset} />
+
         {/* Mobile filter toggle */}
         <button
           onClick={() => setSidebar(!sidebarOpen)}
