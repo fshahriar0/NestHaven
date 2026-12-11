@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { toFilterState, describeFilters } from '../api/aiSearch';
+import { toFilterState, describeFilters, toSearchParams, filtersFromParams, buildAssistantReply } from '../api/aiSearch';
 
 const EMPTY = {
   type: '', propertyType: '', city: '',
@@ -36,5 +36,42 @@ describe('describeFilters', () => {
 
   it('returns no chips for empty filters', () => {
     expect(describeFilters({})).toEqual([]);
+  });
+});
+
+describe('toSearchParams / filtersFromParams', () => {
+  it('round-trips filters through the URL', () => {
+    const f = { ...EMPTY, type: 'rent', city: 'Vaasa', maxPrice: '900', bedrooms: '2', amenities: ['balcony', 'sauna'], sort: 'price_asc' };
+    const params = toSearchParams(f);
+    expect(params.toString()).toBe('type=rent&city=Vaasa&maxPrice=900&bedrooms=2&amenities=balcony%2Csauna&sort=price_asc');
+    expect(filtersFromParams(params, EMPTY)).toEqual(f);
+  });
+
+  it('supports the legacy category parameter', () => {
+    expect(filtersFromParams(new URLSearchParams('category=villa'), EMPTY).propertyType).toBe('villa');
+  });
+});
+
+describe('buildAssistantReply', () => {
+  it('reports the real match count and links to the filtered list', () => {
+    const r = buildAssistantReply({ filters: { type: 'rent', city: 'Vaasa', maxPrice: 900 }, totalElements: 3 });
+    expect(r.text).toBe('I searched for: For rent · Vaasa · Up to €900. 3 listings match.');
+    expect(r.action).toEqual({ label: 'View listings', to: '/properties?type=rent&city=Vaasa&maxPrice=900' });
+  });
+
+  it('uses singular wording for one result', () => {
+    const r = buildAssistantReply({ filters: { city: 'Oulu' }, totalElements: 1 });
+    expect(r.text).toContain('1 listing matches.');
+    expect(r.action.label).toBe('View listing');
+  });
+
+  it('says so honestly when nothing matches', () => {
+    expect(buildAssistantReply({ filters: { city: 'Oulu' }, totalElements: 0 }).text).toContain('No current listings match');
+  });
+
+  it('explains what it can search when no filters were found', () => {
+    const r = buildAssistantReply({ filters: {}, totalElements: 40 });
+    expect(r.text).toMatch(/couldn't pick out specific search criteria/);
+    expect(r.action.to).toBe('/properties');
   });
 });
