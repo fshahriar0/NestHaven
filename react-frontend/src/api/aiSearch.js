@@ -9,6 +9,24 @@ const SORT_LABELS = { price_asc: 'Cheapest first', price_desc: 'Most expensive f
 
 const euro = (n) => `€${Number(n).toLocaleString('fi-FI')}`;
 
+// Asks the backend once per page load whether AI search is switched on
+// (i.e. an Anthropic API key is configured). Any error counts as "off",
+// so AI features stay hidden rather than showing up broken.
+let availabilityPromise = null;
+export function fetchAIAvailability() {
+  if (!availabilityPromise) {
+    availabilityPromise = api.get('/listings/ai-search/status')
+      .then(({ data }) => data?.available === true)
+      .catch(() => false);
+  }
+  return availabilityPromise;
+}
+
+// For tests: forget the cached answer
+export function resetAIAvailabilityCache() {
+  availabilityPromise = null;
+}
+
 // Sends the free-text query to the backend, which asks Claude to turn it into filters.
 export async function aiSearch(query) {
   const { data } = await api.post('/listings/ai-search', { query });

@@ -8,25 +8,35 @@ import AIAssistant from '../components/AIAssistant';
 // unhandled rejection by Vitest's mock result tracking.
 const calls = [];
 let searchImpl = async () => ({});
+let aiAvailable = true;
 vi.mock('../api/aiSearch', async (importOriginal) => ({
   ...(await importOriginal()),
   aiSearch: (query) => { calls.push(query); return searchImpl(query); },
+  fetchAIAvailability: () => Promise.resolve(aiAvailable),
 }));
 
-const openChat = () => {
+const openChat = async () => {
   render(<MemoryRouter><AIAssistant /></MemoryRouter>);
-  fireEvent.click(screen.getByLabelText('Open AI assistant'));
+  fireEvent.click(await screen.findByLabelText('Open AI assistant'));
 };
 
 // jsdom has no layout engine, so scrollIntoView is missing
 Element.prototype.scrollIntoView = vi.fn();
 
 describe('AIAssistant', () => {
-  beforeEach(() => { calls.length = 0; });
+  it('is not shown when AI search is switched off', async () => {
+    aiAvailable = false;
+    const { container } = render(<MemoryRouter><AIAssistant /></MemoryRouter>);
+    await new Promise((r) => setTimeout(r, 50));
+    expect(screen.queryByLabelText('Open AI assistant')).toBeNull();
+    expect(container.innerHTML).toBe('');
+  });
+
+  beforeEach(() => { calls.length = 0; aiAvailable = true; });
 
   it('runs a real AI search for a quick prompt and links to the results', async () => {
     searchImpl = async () => ({ filters: { amenities: ['sauna'] }, totalElements: 4 });
-    openChat();
+    await openChat();
     fireEvent.click(screen.getByText('Homes with a sauna'));
 
     expect(calls).toEqual(['Homes with a sauna']);
@@ -41,7 +51,7 @@ describe('AIAssistant', () => {
       response: { status: 503, data: { message: 'AI search is not available right now. Please use the filters.' } },
     });
     searchImpl = async () => { throw err; };
-    openChat();
+    await openChat();
     const input = screen.getByPlaceholderText(/3-bedroom house in Espoo/);
     fireEvent.change(input, { target: { value: 'flat in Turku' } });
     fireEvent.keyDown(input, { key: 'Enter' });

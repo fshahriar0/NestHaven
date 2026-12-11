@@ -155,8 +155,15 @@ const getAllListings = async (req, res, next) => {
   }
 };
 
+// @route   GET /api/v1/listings/ai-search/status
+// @access  Public
+// Lets the frontend hide AI features when no Claude API key is configured.
+const getAiSearchStatus = (req, res) => {
+  res.json({ available: aiSearch.isAvailable() });
+};
+
 // @route   POST /api/v1/listings/ai-search
-// @body    { query: "2-bedroom flat in Vaasa under 900 with a balcony", page?, limit? }
+// @body   { query: "2-bedroom flat in Vaasa under 900 with a balcony", page?, limit? }
 // @access  Public (rate limited)
 // Claude turns the text into filters; the filters are validated and then run
 // through the same query as the regular search.
@@ -329,5 +336,5 @@ const getMyListings = async (req, res, next) => {
 
 module.exports = {
   createListing, getAllListings, getListingById, updateListing, deleteListing, getMyListings,
-  aiSearchListings, buildListingFilter,
+  aiSearchListings, getAiSearchStatus, buildListingFilter,
 };

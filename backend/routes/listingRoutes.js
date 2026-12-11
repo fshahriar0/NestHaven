@@ -3,7 +3,7 @@ const rateLimit  = require('express-rate-limit');
 const router     = express.Router();
 const {
   createListing, getAllListings, getListingById,
-  updateListing, deleteListing, getMyListings, aiSearchListings,
+  updateListing, deleteListing, getMyListings, aiSearchListings, getAiSearchStatus,
 } = require('../controllers/listingController');
 const { protect, authorizeRoles, optionalProtect } = require('../middleware/authMiddleware');
 const { upload } = require('../config/cloudinary');
@@ -27,6 +27,7 @@ const aiSearchLimiter = rateLimit({
 
 // /my must come BEFORE /:id so Express doesn't treat "my" as an id param
 router.get('/my', protect, getMyListings);
+router.get('/ai-search/status', getAiSearchStatus);
 router.post('/ai-search', aiSearchLimiter, aiSearchListings);
 
 router.get('/',    getAllListings);

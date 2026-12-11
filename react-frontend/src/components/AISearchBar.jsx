@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { aiSearch, describeFilters } from '../api/aiSearch';
+import useAISearchAvailable from '../hooks/useAISearchAvailable';
 
 const EXAMPLES = [
   '2-bedroom flat in Vaasa under 900 a month with a balcony',
@@ -10,6 +11,7 @@ const EXAMPLES = [
 // Free-text property search. The backend asks Claude to turn the text into
 // regular filters, which are then applied to the listing page.
 export default function AISearchBar({ onApply, onClear }) {
+  const available = useAISearchAvailable();
   const [query, setQuery]       = useState('');
   const [loading, setLoading]   = useState(false);
   const [error, setError]       = useState('');
@@ -40,6 +42,9 @@ export default function AISearchBar({ onApply, onClear }) {
   };
 
   const chips = understood ? describeFilters(understood) : [];
+
+  // Hidden entirely when the backend has no Claude API key configured
+  if (!available) return null;
 
   return (
     <div className="mb-8 border border-[rgba(201,169,110,0.2)] bg-[#141412] p-5">

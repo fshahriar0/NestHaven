@@ -119,6 +119,19 @@ describe('POST /api/v1/listings/ai-search — input checks', () => {
     else process.env.ANTHROPIC_API_KEY = originalKey;
   });
 
+  it('status reports unavailable without an API key', async () => {
+    delete process.env.ANTHROPIC_API_KEY;
+    const res = await request(app).get('/api/v1/listings/ai-search/status');
+    expect(res.status).toBe(200);
+    expect(res.body).toEqual({ available: false });
+  });
+
+  it('status reports available when an API key is set', async () => {
+    process.env.ANTHROPIC_API_KEY = 'test-key';
+    const res = await request(app).get('/api/v1/listings/ai-search/status');
+    expect(res.body).toEqual({ available: true });
+  });
+
   it('returns 400 for an empty query', async () => {
     const res = await request(app).post('/api/v1/listings/ai-search').send({ query: '   ' });
     expect(res.status).toBe(400);
